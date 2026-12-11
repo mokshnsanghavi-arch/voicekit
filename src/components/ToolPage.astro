@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import PrivacyBadge from './PrivacyBadge.astro';
+import ToolInfoSections from './ToolInfoSections.astro';
+import { faqLd, softwareAppLd, type ToolInfo } from '../config/tools.ts';
+
+interface Props {
+  tool: ToolInfo;
+}
+const { tool } = Astro.props;
+---
+
+<Base title={tool.title} description={tool.description} jsonLd={[softwareAppLd(tool), faqLd(tool.faqs)]} ogImage={`/og/${tool.slug}.png`}>
+  <div class="container">
+    <header class="tool-head">
+      <h1>{tool.heading}</h1>
+      <p class="tool-head__lede">{tool.lede}</p>
+      <PrivacyBadge />
+    </header>
+
+    <div class="tool-slot">
+      <slot />
+      <noscript>
+        <p class="noscript">This tool needs JavaScript, because the AI model runs in your browser. Everything below works without it.</p>
+      </noscript>
+    </div>
+
+    <ToolInfoSections tool={tool} />
+  </div>
+</Base>
+
+<style>
+  .tool-head {
+    margin-bottom: var(--sp-5);
+  }
+  .tool-head h1 {
+    margin-bottom: var(--sp-2);
+  }
+  .tool-head__lede {
+    color: var(--c-text-muted);
+    margin-bottom: var(--sp-3);
+  }
+  .tool-slot {
+    margin-bottom: var(--sp-7);
+  }
+  .noscript {
+    margin-top: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--c-surface-2);
+  }
+</style>

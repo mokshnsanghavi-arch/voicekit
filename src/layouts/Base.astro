@@ -1,0 +1,196 @@
+---
+import '../styles/global.css';
+import { NAV, SITE_NAME, SITE_URL } from '../config/site.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  /** JSON-LD objects to embed (SoftwareApplication, FAQPage, ...). */
+  jsonLd?: object[];
+  ogImage?: string;
+  noindex?: boolean;
+}
+
+const { title, description, jsonLd = [], ogImage = '/og/default.png', noindex = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, SITE_URL).href;
+const fullTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
+const ogUrl = new URL(ogImage, SITE_URL).href;
+const current = Astro.url.pathname;
+// JSON-LD is inert data; escape "<" so it can never close the script tag.
+const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181512" media="(prefers-color-scheme: dark)" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    {ld.map((json) => <script type="application/ld+json" set:html={json} />)}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container container--wide site-header__inner">
+        <a class="brand" href="/" aria-label={`${SITE_NAME} home`}>
+          <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" width="28" height="28">
+            <rect x="0" y="0" width="32" height="32" rx="9" fill="currentColor" />
+            <path class="brand__bars" d="M9 13v6M13 10v12M17 8v16M21 11v10M25 14v4" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+          <span>{SITE_NAME}</span>
+        </a>
+        <nav aria-label="Main">
+          <ul class="nav">
+            {
+              NAV.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container container--wide site-footer__inner">
+        <p class="small muted">
+          {SITE_NAME} runs on your device. No accounts, no uploads, no tracking.
+        </p>
+        <ul class="footer-links small">
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/credits/">Credits &amp; licenses</a></li>
+          <li><a href="/settings/">Settings &amp; storage</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    border-bottom: 1px solid var(--c-border);
+    background: var(--c-bg);
+  }
+  .site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-4);
+    padding-block: var(--sp-3);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-weight: 700;
+    font-size: var(--fs-lg);
+    color: var(--c-text);
+    text-decoration: none;
+    min-height: var(--tap);
+  }
+  .brand__mark {
+    color: var(--c-accent);
+  }
+  .brand__bars {
+    stroke: var(--c-bg);
+  }
+  .nav {
+    display: flex;
+    gap: var(--sp-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  nav {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  @media (max-width: 40rem) {
+    nav {
+      margin-inline: calc(-1 * var(--sp-3));
+      padding-inline: var(--sp-1);
+      width: calc(100% + 2 * var(--sp-3));
+    }
+    .nav a {
+      padding: 0 var(--sp-2);
+    }
+  }
+  .nav li + li {
+    margin-top: 0;
+  }
+  .nav a {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 var(--sp-3);
+    border-radius: 999px;
+    color: var(--c-text);
+    text-decoration: none;
+    font-size: var(--fs-sm);
+    font-weight: 550;
+  }
+  .nav a:hover {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+  }
+  .nav a[aria-current='page'] {
+    background: var(--c-accent-soft);
+    color: var(--c-accent-soft-text);
+  }
+  main:focus {
+    outline: none;
+  }
+  .site-footer {
+    border-top: 1px solid var(--c-border);
+    padding-block: var(--sp-5);
+  }
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--sp-3);
+  }
+  .site-footer p {
+    margin: 0;
+  }
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-4);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .footer-links li + li {
+    margin-top: 0;
+  }
+</style>

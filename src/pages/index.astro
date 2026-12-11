@@ -1,0 +1,154 @@
+---
+import Base from '../layouts/Base.astro';
+import PrivacyBadge from '../components/PrivacyBadge.astro';
+import { SITE_NAME, SITE_URL, TAGLINE } from '../config/site.ts';
+import { READ_ALOUD, TRANSCRIBE } from '../config/tools.ts';
+
+const ld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    description: TAGLINE,
+  },
+];
+const tools = [
+  { info: READ_ALOUD, icon: 'speaker', blurb: 'Listen to text, PDFs, EPUBs and Word documents in a natural voice.' },
+  { info: TRANSCRIBE, icon: 'wave', blurb: 'Turn recordings and videos into editable text with timestamps. Hindi and other Indian languages included.' },
+];
+---
+
+<Base title={SITE_NAME} description={`${TAGLINE} Read text aloud and transcribe audio with AI that never leaves your device.`} jsonLd={ld}>
+  <div class="container container--wide">
+    <section class="hero">
+      <PrivacyBadge />
+      <h1>Voice tools that stay on your device</h1>
+      <p class="hero__lede">
+        Read text aloud and turn audio into text, for free. The AI runs inside your browser, so nothing you open, type or record is ever
+        uploaded. After the first visit, it works offline.
+      </p>
+    </section>
+
+    <ul class="tools" role="list">
+      {
+        tools.map(({ info, icon, blurb }) => (
+          <li class="tool-card card">
+            <svg class="tool-card__icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">
+              {icon === 'speaker' ? (
+                <path d="M4 9v6h4l5 4V5L8 9H4Zm12.5-1.5a5 5 0 0 1 0 9M19 5a8.5 8.5 0 0 1 0 14" />
+              ) : (
+                <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0" />
+              )}
+            </svg>
+            <h2 class="tool-card__title">
+              <a href={`/${info.slug}/`} class="tool-card__link">
+                {info.name}
+              </a>
+            </h2>
+            <p class="muted">{blurb}</p>
+            <span class="tool-card__cta" aria-hidden="true">
+              Open {info.name} →
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+
+    <section class="points">
+      <div>
+        <h2>No uploads</h2>
+        <p class="muted">There is no server. Your files are read by this browser tab and nothing else.</p>
+      </div>
+      <div>
+        <h2>No accounts</h2>
+        <p class="muted">Nothing to sign up for, no tracking, no analytics, no ads.</p>
+      </div>
+      <div>
+        <h2>Works offline</h2>
+        <p class="muted">Each AI model downloads once, with your permission, and then stays on your device.</p>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero {
+    max-width: 44rem;
+    padding-block: var(--sp-5) var(--sp-6);
+  }
+  .hero h1 {
+    margin-top: var(--sp-4);
+  }
+  .hero__lede {
+    font-size: var(--fs-lg);
+    color: var(--c-text-muted);
+  }
+  .tools {
+    display: grid;
+    gap: var(--sp-4);
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .tools li + li {
+    margin-top: 0;
+  }
+  .tool-card {
+    position: relative;
+    display: grid;
+    gap: var(--sp-2);
+    transition: border-color var(--dur) var(--ease);
+  }
+  .tool-card:hover,
+  .tool-card:focus-within {
+    border-color: var(--c-accent);
+  }
+  .tool-card__icon {
+    fill: none;
+    stroke: var(--c-accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tool-card__title {
+    margin: 0;
+    font-size: var(--fs-xl);
+  }
+  .tool-card__link {
+    color: var(--c-text);
+    text-decoration: none;
+  }
+  .tool-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+  }
+  .tool-card__link:focus-visible {
+    outline: none;
+  }
+  .tool-card__link:focus-visible::after {
+    outline: 3px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+  .tool-card p {
+    margin: 0;
+  }
+  .tool-card__cta {
+    color: var(--c-accent);
+    font-weight: 600;
+    font-size: var(--fs-sm);
+  }
+  .points {
+    display: grid;
+    gap: var(--sp-5);
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    margin-top: var(--sp-7);
+  }
+  .points h2 {
+    font-size: var(--fs-lg);
+    margin: 0 0 var(--sp-2);
+  }
+</style>

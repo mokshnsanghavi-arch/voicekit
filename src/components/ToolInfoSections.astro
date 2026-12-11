@@ -1,0 +1,33 @@
+---
+import type { ToolInfo } from '../config/tools.ts';
+import { SITE_NAME } from '../config/site.ts';
+
+interface Props {
+  tool: ToolInfo;
+}
+const { tool } = Astro.props;
+---
+
+<section class="prose" aria-labelledby="how-heading">
+  <h2 id="how-heading">How to use {tool.name}</h2>
+  <ol>
+    {tool.steps.map((s) => <li>{s}</li>)}
+  </ol>
+
+  <h2 id="privacy-heading">Your privacy</h2>
+  <p>
+    {SITE_NAME} has no server. The AI model runs inside your browser, so your {tool.slug === 'read-aloud' ? 'text and documents' : 'recordings and transcripts'} never
+    leave this device. The only downloads are this site's own files and the model itself, from Hugging Face.
+    <a href="/privacy/">See how to check this yourself</a>.
+  </p>
+
+  <h2 id="faq-heading">Questions</h2>
+  {
+    tool.faqs.map((f) => (
+      <details>
+        <summary>{f.q}</summary>
+        <p>{f.a}</p>
+      </details>
+    ))
+  }
+</section>

@@ -1,0 +1,9 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+import TranscribeApp from '../islands/TranscribeApp.tsx';
+import { TRANSCRIBE } from '../config/tools.ts';
+---
+
+<ToolPage tool={TRANSCRIBE}>
+  <TranscribeApp client:visible />
+</ToolPage>

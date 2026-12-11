@@ -1,0 +1,5 @@
+This plain text file was wrapped at a fixed
+width, so its lines break in the middle of
+sentences.
+
+A second paragraph follows here.

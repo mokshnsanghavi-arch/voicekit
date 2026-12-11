@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import SettingsPanel from '../islands/SettingsPanel.tsx';
+---
+
+<Base title="Settings and storage" description="See and delete the AI models stored on this device." noindex>
+  <div class="container">
+    <h1>Settings and storage</h1>
+    <p class="muted">Models you download are kept on this device so the tools work offline. You can delete them here at any time.</p>
+    <SettingsPanel client:load />
+  </div>
+</Base>
+
+<style>
+  :global(.settings) {
+    display: grid;
+    gap: var(--sp-5);
+    margin-top: var(--sp-5);
+  }
+  :global(.settings__h) {
+    margin-top: 0;
+    font-size: var(--fs-lg);
+  }
+</style>

@@ -1,0 +1,98 @@
+/* Styles shared by the interactive islands. */
+
+.model-card { margin-top: var(--sp-4); }
+.model-card__title { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
+.model-card__title:focus { outline: none; }
+.model-card__reason {
+  display: inline-block;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-soft-text);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1) var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.model-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.model-card__progress { display: grid; gap: var(--sp-2); }
+.model-card__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.model-card__error p { color: var(--c-danger); }
+
+/* Tool shell */
+.tool { display: grid; gap: var(--sp-4); }
+.tool__input {
+  min-height: 12rem;
+  resize: vertical;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+.tool__bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.tool__notice {
+  border-left: 4px solid var(--c-accent);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-soft-text);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  margin: 0;
+}
+
+.dropzone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  gap: var(--sp-2);
+  min-height: 13rem;
+  padding: var(--sp-5);
+  border: 2px dashed var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.dropzone[data-over='true'] { border-color: var(--c-accent); background: var(--c-accent-soft); }
+.dropzone__title { font-size: var(--fs-lg); font-weight: 650; margin: 0; }
+.dropzone__hint { margin: 0; }
+.dropzone input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dropzone:focus-within { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+
+.fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.fieldset legend { font-weight: 600; margin-bottom: var(--sp-2); padding: 0; }
+.tiers { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.tier {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+.tier:has(input:checked) { border-color: var(--c-accent); background: var(--c-accent-soft); color: var(--c-accent-soft-text); }
+.tier input { margin-top: 0.35rem; accent-color: var(--c-accent); width: 1.1rem; height: 1.1rem; }
+.tier__name { font-weight: 650; display: block; }
+.tier__meta { font-size: var(--fs-xs); display: block; }
+.options-row { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: end; }
+.options-row label { display: grid; gap: var(--sp-1); font-weight: 600; font-size: var(--fs-sm); }
+.check { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: var(--sp-2) !important; min-height: var(--tap); font-weight: 500 !important; }
+.check input { width: 1.2rem; height: 1.2rem; accent-color: var(--c-accent); }
+
+/* Settings */
+.kv { display: grid; grid-template-columns: 1fr; gap: 0 var(--sp-4); margin: 0; }
+.kv dd { margin-bottom: var(--sp-3) !important; }
+@media (min-width: 36rem) {
+  .kv { grid-template-columns: max-content 1fr; gap: var(--sp-2) var(--sp-4); }
+  .kv dd { margin-bottom: 0 !important; }
+}
+.kv dt { font-weight: 600; }
+.kv dd { margin: 0; }
+.models-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-3); }
+.models-list li { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--c-border); }
+.meter { display: grid; gap: var(--sp-1); }
+
+/* A visually hidden file input inside a button-styled label still needs a visible focus ring. */
+.btn:has(input:focus-visible) { outline: 3px solid var(--c-focus); outline-offset: 2px; }

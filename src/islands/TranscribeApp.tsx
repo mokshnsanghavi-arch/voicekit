@@ -1,0 +1,452 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { LANGUAGES } from '../config/languages.ts';
+import { chooseTranscribeTier, chooseVariant, tierModel } from '../lib/models/device.ts';
+import { formatBytes, variantBytes, type TierId } from '../lib/models/registry.ts';
+import { MAX_AUDIO_MINUTES, MAX_RECORDING_SECONDS, memoryLimitMB, messages } from '../lib/guard/limits.ts';
+import { startMemoryWatchdog } from '../lib/guard/memory.ts';
+import { decodeToMono16k, DecodeError } from '../lib/stt/decode.ts';
+import { clock, normalizeSegments, toJson, toSrt, toText, toVtt } from '../lib/stt/format.ts';
+import { describeMicError, MicError, startRecording, type Recording } from '../lib/stt/recorder.ts';
+import type { Segment } from '../lib/stt/spec.ts';
+import { createWakeLock } from '../lib/wake-lock.ts';
+import { JobCancelled, JobError, type Job } from '../lib/workers/client.ts';
+import { ModelConsent } from './ModelConsent.tsx';
+import { useSttWorker } from './useSttWorker.ts';
+import { useDevice, useModel } from './useModel.ts';
+import './islands.css';
+import './transcribe.css';
+
+const ACCEPT = '.mp3,.m4a,.wav,.ogg,.oga,.webm,.mp4,.mov,audio/*,video/*';
+
+interface Source {
+  blob: Blob;
+  name: string;
+  recorded: boolean;
+}
+
+type Mic =
+  | { kind: 'idle' }
+  | { kind: 'starting' }
+  | { kind: 'recording'; level: number; seconds: number }
+  | { kind: 'error'; message: string; hint: string };
+
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'decoding'; fraction: number }
+  | { kind: 'working'; done: number; total: number }
+  | { kind: 'stopping' }
+  | { kind: 'done' }
+  | { kind: 'stopped' }
+  | { kind: 'error'; message: string; hint: string };
+
+const busy = (p: Phase) => p.kind === 'decoding' || p.kind === 'working' || p.kind === 'stopping';
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function TranscribeApp() {
+  const device = useDevice();
+  const [tier, setTier] = useState<TierId | null>(null);
+  const [language, setLanguage] = useState('auto');
+  const [translate, setTranslate] = useState(false);
+  // A file may have been chosen before this island hydrated.
+  const [source, setSource] = useState<Source | null>(() => {
+    const f = typeof document === 'undefined' ? null : ((document.getElementById('tr-file') as HTMLInputElement | null)?.files?.[0] ?? null);
+    return f ? { blob: f, name: f.name, recorded: false } : null;
+  });
+  const [over, setOver] = useState(false);
+  const [wantsModel, setWantsModel] = useState(false);
+  const [mic, setMic] = useState<Mic>({ kind: 'idle' });
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [withTimestamps, setWithTimestamps] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const recording = useRef<Recording | null>(null);
+  const recStart = useRef(0);
+  const abort = useRef<AbortController | null>(null);
+  const job = useRef<Job<unknown> | null>(null);
+  const pendingRun = useRef(false);
+  const memoryTrip = useRef<number | null>(null);
+
+  const choice = device ? chooseTranscribeTier(device) : null;
+  useEffect(() => {
+    if (choice && tier === null) setTier(choice.tier);
+  }, [choice?.tier]);
+
+  const model = tier ? tierModel(tier) : null;
+  const { variant, state, start, cancel } = useModel(wantsModel ? model : null, device);
+  const stt = useSttWorker(wantsModel && state.kind === 'ready' ? model : null, wantsModel && state.kind === 'ready' ? variant : null);
+  const reason = choice && tier === choice.tier ? choice.reason : undefined;
+  const shownVariant = model && device ? chooseVariant(model, device) : null;
+  const working = busy(phase);
+
+  // Preview URL for the source, so a recording can be played back to check the mic worked.
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!source) return setPreviewUrl(null);
+    const url = URL.createObjectURL(source.blob);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [source]);
+
+  // Stop a recording or job if the page goes away.
+  useEffect(
+    () => () => {
+      recording.current?.cancel();
+      abort.current?.abort();
+      job.current?.cancel();
+    },
+    [],
+  );
+
+  function pick(f: File | undefined | null) {
+    if (!f || working) return;
+    setSource({ blob: f, name: f.name, recorded: false });
+    setSegments([]);
+    setPhase({ kind: 'idle' });
+  }
+
+  // A recording stops by itself at the cap, so a forgotten recording can't grow without end.
+  useEffect(() => {
+    if (mic.kind === 'recording' && mic.seconds >= MAX_RECORDING_SECONDS) {
+      void toggleRecording();
+      setNotice(messages.recordingCap);
+    }
+  }, [mic.kind === 'recording' ? mic.seconds : -1]);
+
+  // ---------------------------------------------------------------- microphone
+  async function toggleRecording() {
+    if (mic.kind === 'recording') {
+      const rec = recording.current;
+      recording.current = null;
+      setMic({ kind: 'idle' });
+      if (!rec) return;
+      try {
+        const blob = await rec.stop();
+        if (blob.size === 0) throw new MicError('other', 'Nothing was recorded.', 'Check that the right microphone is selected in your system settings, then try again.');
+        const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+        setSource({ blob, name: `Recording ${stamp}.${ext}`, recorded: true });
+        setSegments([]);
+        setPhase({ kind: 'idle' });
+      } catch (err) {
+        const e = describeMicError(err);
+        setMic({ kind: 'error', message: e.message, hint: e.hint });
+      }
+      return;
+    }
+    if (working || mic.kind === 'starting') return;
+    setMic({ kind: 'starting' });
+    try {
+      recStart.current = Date.now();
+      recording.current = await startRecording((level) =>
+        setMic((m) => (m.kind === 'recording' ? { ...m, level, seconds: Math.floor((Date.now() - recStart.current) / 1000) } : m)),
+      );
+      setMic({ kind: 'recording', level: 0, seconds: 0 });
+    } catch (err) {
+      const e = describeMicError(err);
+      setMic({ kind: 'error', message: e.message, hint: e.hint });
+    }
+  }
+
+  // ---------------------------------------------------------------- transcription
+  function requestTranscribe() {
+    if (!source || !model || working) return;
+    pendingRun.current = true;
+    setWantsModel(true);
+    if (stt.kind === 'ready') void run();
+  }
+
+  // The model finished downloading / loading after the button was pressed.
+  useEffect(() => {
+    if (pendingRun.current && stt.kind === 'ready') void run();
+  }, [stt.kind]);
+
+  async function run() {
+    if (!source || stt.kind !== 'ready' || !pendingRun.current) return;
+    pendingRun.current = false;
+    const controller = new AbortController();
+    abort.current = controller;
+    const wake = createWakeLock();
+    void wake.acquire();
+    setSegments([]);
+    setNotice('');
+    setPhase({ kind: 'decoding', fraction: 0 });
+    memoryTrip.current = null;
+    const limitMB = memoryLimitMB(device?.deviceMemoryGB ?? null);
+    const stopWatch = startMemoryWatchdog({
+      limitMB,
+      onExceed: (usedMB) => {
+        // Stop everything and throw the worker (and the memory it holds) away.
+        memoryTrip.current = usedMB;
+        controller.abort();
+        job.current?.cancel();
+        setWantsModel(false);
+      },
+    });
+    try {
+      const { pcm, seconds } = await decodeToMono16k(source.blob, {
+        signal: controller.signal,
+        onProgress: (fraction) => setPhase({ kind: 'decoding', fraction }),
+      });
+      controller.signal.throwIfAborted();
+      if (seconds < 0.3) throw new DecodeError('That recording is too short.', 'Record or choose at least a second of speech.');
+      setPhase({ kind: 'working', done: 0, total: seconds });
+      const j = stt.client.run(
+        { pcm, language: language === 'auto' ? null : language, translate },
+        {
+          onProgress: (p) => p.stage === 'transcribing' && setPhase({ kind: 'working', done: p.done ?? 0, total: p.total ?? seconds }),
+          onPartial: (d) => setSegments((s) => [...s, ...d.segments]),
+        },
+        [pcm.buffer],
+      );
+      job.current = j as Job<unknown>;
+      const result = await j.promise;
+      setSegments(normalizeSegments(result.segments));
+      setPhase({ kind: 'done' });
+    } catch (err) {
+      if (memoryTrip.current !== null) {
+        setPhase({ kind: 'error', message: messages.memory(memoryTrip.current, limitMB), hint: messages.memoryHint });
+      } else if (err instanceof JobCancelled || controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        setPhase({ kind: 'stopped' });
+      } else if (err instanceof DecodeError) {
+        setPhase({ kind: 'error', message: err.message, hint: err.hint });
+      } else if (err instanceof JobError) {
+        setPhase({ kind: 'error', message: err.detail.message, hint: err.detail.hint });
+      } else {
+        setPhase({ kind: 'error', message: 'Something went wrong while transcribing.', hint: 'Reload the page and try again.' });
+      }
+    } finally {
+      stopWatch();
+      job.current = null;
+      abort.current = null;
+      wake.dispose();
+    }
+  }
+
+  function stopTranscribing() {
+    setPhase({ kind: 'stopping' });
+    abort.current?.abort();
+    job.current?.cancel();
+  }
+
+  // ---------------------------------------------------------------- results
+  const baseName = (source?.name ?? 'transcript').replace(/\.[^.]+$/, '') || 'transcript';
+  const edit = (i: number, text: string) => setSegments((s) => s.map((x, k) => (k === i ? { ...x, text } : x)));
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(toText(segments, withTimestamps));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked: the text is still selectable on the page */
+    }
+  }
+
+  const pct = phase.kind === 'working' ? Math.min(100, Math.round((phase.done / Math.max(1, phase.total)) * 100)) : 0;
+
+  return (
+    <div class="tool">
+      <div
+        class="dropzone"
+        data-over={over ? 'true' : 'false'}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          pick(e.dataTransfer?.files[0]);
+        }}
+      >
+        <p class="dropzone__title">{source ? source.name : 'Drop an audio or video file here'}</p>
+        <p class="dropzone__hint small muted">
+          {source ? `${formatBytes(source.blob.size)} · tap to choose a different file` : 'or tap to choose one · MP3, M4A, WAV, OGG, WebM, MP4, MOV'}
+        </p>
+        <label for="tr-file" class="visually-hidden">
+          Choose an audio or video file
+        </label>
+        <input id="tr-file" type="file" accept={ACCEPT} disabled={working} onChange={(e) => pick((e.currentTarget as HTMLInputElement).files?.[0])} />
+      </div>
+
+      <div class="tool__bar">
+        <button
+          type="button"
+          class={`btn btn--large${mic.kind === 'recording' ? ' btn--recording' : ''}`}
+          disabled={working || mic.kind === 'starting'}
+          onClick={() => void toggleRecording()}
+        >
+          {mic.kind === 'recording' ? 'Stop recording' : mic.kind === 'starting' ? 'Waiting for the microphone…' : 'Record from microphone'}
+        </button>
+        {mic.kind === 'recording' && (
+          <div class="mic" role="status" aria-label="Recording">
+            <span class="mic__dot" aria-hidden="true" />
+            <span class="mic__time">{clock(mic.seconds)}</span>
+            <span class="mic__meter" aria-hidden="true">
+              <span class="mic__level" style={{ width: `${Math.round(mic.level * 100)}%` }} />
+            </span>
+          </div>
+        )}
+      </div>
+      {mic.kind === 'error' && (
+        <p class="tool__error" role="alert">
+          <strong>{mic.message}</strong> {mic.hint}
+        </p>
+      )}
+      {source?.recorded && previewUrl && (
+        <audio class="preview" controls src={previewUrl} aria-label="Play back your recording" />
+      )}
+
+      {model && (
+        <p class="model-note small" data-testid="model-note">
+          <strong>{model.name}</strong> · {shownVariant ? formatBytes(variantBytes(shownVariant)) : '…'} download · runs on your processor.{' '}
+          {reason ? `${reason}. ` : ''}Keeps memory use low. Recordings up to {MAX_AUDIO_MINUTES} minutes.
+        </p>
+      )}
+
+      <div class="options-row">
+        <label>
+          Language
+          <select value={language} disabled={working} onChange={(e) => setLanguage((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="auto">Detect automatically</option>
+            <optgroup label="Indian languages">
+              {LANGUAGES.filter((l) => l.group === 'india').map((l) => (
+                <option value={l.code} key={l.code}>
+                  {l.name}
+                  {l.native ? ` · ${l.native}` : ''}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Other languages">
+              {LANGUAGES.filter((l) => l.group === 'other').map((l) => (
+                <option value={l.code} key={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={translate} disabled={working} onChange={(e) => setTranslate((e.currentTarget as HTMLInputElement).checked)} />
+          Translate into English
+        </label>
+      </div>
+      <div class="tool__bar">
+        {working ? (
+          <button type="button" class="btn btn--large" disabled={phase.kind === 'stopping'} onClick={stopTranscribing}>
+            {phase.kind === 'stopping' ? 'Stopping…' : 'Stop'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            class="btn btn--primary btn--large"
+            disabled={!source || !model || mic.kind === 'recording' || (wantsModel && stt.kind === 'loading')}
+            onClick={requestTranscribe}
+          >
+            Transcribe
+          </button>
+        )}
+      </div>
+
+      {wantsModel && model && (
+        <ModelConsent model={model} variant={variant} state={state} onStart={start} onCancel={cancel} reason={reason}>
+          {stt.kind === 'loading' && (
+            <p class="tool__notice" role="status">
+              Starting {model.name}…
+            </p>
+          )}
+          {stt.kind === 'error' && (
+            <p class="tool__error" role="alert">
+              <strong>{stt.message}</strong> {stt.hint}
+            </p>
+          )}
+        </ModelConsent>
+      )}
+
+      {notice && (
+        <p class="tool__notice" role="status">
+          {notice}
+        </p>
+      )}
+
+      <div aria-live="polite" class="status">
+        {phase.kind === 'decoding' && (
+          <div class="progress">
+            <p class="small">Reading the audio… {Math.round(phase.fraction * 100)}%</p>
+            <progress max={1} value={phase.fraction} aria-label="Reading the audio" />
+          </div>
+        )}
+        {phase.kind === 'working' && (
+          <div class="progress">
+            <p class="small">
+              Transcribing… {clock(phase.done)} of {clock(phase.total)} ({pct}%). Text appears below as it is ready.
+            </p>
+            <progress max={phase.total} value={phase.done} aria-label="Transcribing" />
+          </div>
+        )}
+        {phase.kind === 'stopping' && <p class="small">Stopping after the current piece…</p>}
+        {phase.kind === 'stopped' && <p class="small muted">Stopped. {segments.length > 0 ? 'What was transcribed so far is below.' : ''}</p>}
+        {phase.kind === 'done' && segments.length === 0 && (
+          <p class="tool__notice">No speech was found. Check that the right language is selected and that the file has clear speech.</p>
+        )}
+        {phase.kind === 'error' && (
+          <p class="tool__error" role="alert">
+            <strong>{phase.message}</strong> {phase.hint}
+          </p>
+        )}
+      </div>
+
+      {segments.length > 0 && (
+        <section class="transcript card" aria-label="Transcript">
+          <div class="transcript__bar">
+            <label class="check">
+              <input type="checkbox" checked={withTimestamps} onChange={(e) => setWithTimestamps((e.currentTarget as HTMLInputElement).checked)} />
+              Timestamps when copying
+            </label>
+            <div class="transcript__actions">
+              <button type="button" class="btn btn--small" onClick={() => void copyText()}>
+                {copied ? 'Copied' : 'Copy text'}
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.txt`, toText(segments, withTimestamps), 'text/plain')}>
+                TXT
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.srt`, toSrt(segments), 'application/x-subrip')}>
+                SRT
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.vtt`, toVtt(segments), 'text/vtt')}>
+                VTT
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.json`, toJson(segments), 'application/json')}>
+                JSON
+              </button>
+            </div>
+          </div>
+          <ol class="transcript__list">
+            {segments.map((s, i) => (
+              <li key={`${i}-${s.start}`} class="segment">
+                <span class="segment__time">{clock(s.start)}</span>
+                <textarea
+                  class="segment__text"
+                  rows={Math.max(1, Math.ceil(s.text.length / 70))}
+                  value={s.text}
+                  aria-label={`Text at ${clock(s.start)}`}
+                  onInput={(e) => edit(i, (e.currentTarget as HTMLTextAreaElement).value)}
+                />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}

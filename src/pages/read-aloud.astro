@@ -1,0 +1,9 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+import ReadAloudApp from '../islands/ReadAloudApp.tsx';
+import { READ_ALOUD } from '../config/tools.ts';
+---
+
+<ToolPage tool={READ_ALOUD}>
+  <ReadAloudApp client:visible />
+</ToolPage>

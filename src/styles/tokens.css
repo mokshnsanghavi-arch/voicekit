@@ -1,0 +1,85 @@
+/* Design tokens. Every colour pair used for text is checked for WCAG AA in tests/unit/contrast.test.ts. */
+:root {
+  color-scheme: light dark;
+
+  /* Warm neutrals + one accent (deep teal). */
+  --c-bg: #faf7f2;
+  --c-surface: #ffffff;
+  --c-surface-2: #f2ede5;
+  --c-border: #ddd5c8;
+  --c-border-strong: #8a8174;
+  --c-text: #231f1a;
+  --c-text-muted: #5b5349;
+  --c-accent: #1d6b5f;
+  --c-accent-hover: #155248;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #e1eee8;
+  --c-accent-soft-text: #134a41;
+  --c-danger: #a33427;
+  --c-danger-soft: #f8e5e1;
+  --c-highlight: #fbe6a6;
+  --c-highlight-text: #231f1a;
+  --c-focus: #1d6b5f;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem);
+  --fs-2xl: clamp(1.875rem, 1.4rem + 2.2vw, 2.75rem);
+  --lh-tight: 1.2;
+  --lh-body: 1.6;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4.5rem;
+
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --shadow: 0 1px 2px rgb(35 31 26 / 0.06), 0 4px 16px rgb(35 31 26 / 0.06);
+
+  --content-width: 46rem;
+  --wide-width: 68rem;
+  --tap: 44px;
+
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #181512;
+    --c-surface: #221e1a;
+    --c-surface-2: #2b2621;
+    --c-border: #3b352e;
+    --c-border-strong: #8f857a;
+    --c-text: #f3ede4;
+    --c-text-muted: #bcb2a5;
+    --c-accent: #72c6b3;
+    --c-accent-hover: #93d6c6;
+    --c-on-accent: #0e1f1b;
+    --c-accent-soft: #1f3a34;
+    --c-accent-soft-text: #b8e6da;
+    --c-danger: #f19a8c;
+    --c-danger-soft: #3b211d;
+    --c-highlight: #5a4a1c;
+    --c-highlight-text: #fff8e6;
+    --c-focus: #72c6b3;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}

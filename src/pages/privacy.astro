@@ -1,0 +1,98 @@
+---
+import Base from '../layouts/Base.astro';
+import { MODEL_HOSTS } from '../config/csp.ts';
+import { DOMAIN, SITE_NAME } from '../config/site.ts';
+---
+
+<Base
+  title="Privacy"
+  description={`How ${SITE_NAME} keeps your text, audio and transcripts on your device, and how to check it yourself in under a minute.`}
+>
+  <div class="container prose">
+    <h1>Privacy</h1>
+    <p class="lede">
+      The short version: {SITE_NAME} can't see anything you do with it. There's no server to send it to.
+    </p>
+
+    <h2>What happens to your files</h2>
+    <ul>
+      <li>Text you paste, files you open, and audio you record are read by your browser tab and processed there.</li>
+      <li>The AI models run inside your browser, on your own processor or graphics chip.</li>
+      <li>Results (transcripts, listening positions, saved progress) are stored in your browser's storage on this device only.</li>
+      <li>We don't use accounts, cookies, analytics, ads, or third-party scripts or fonts.</li>
+    </ul>
+
+    <h2>What your browser downloads</h2>
+    <p>Only two kinds of things:</p>
+    <ol>
+      <li><strong>This site's own files</strong> from {DOMAIN}: the pages, styles, scripts and the ONNX Runtime engine that runs the models.</li>
+      <li>
+        <strong>AI models</strong>, from Hugging Face, where the models are published. A model only downloads after you agree to it, and
+        each one downloads once. Hugging Face sends large files from its storage network, so the download may come from any of these
+        addresses:
+      </li>
+    </ol>
+    <ul class="hosts">
+      {
+        MODEL_HOSTS.map((h) => (
+          <li>
+            <code>{h}</code>
+          </li>
+        ))
+      }
+    </ul>
+    <p>
+      Downloading a model is a normal web request, so Hugging Face sees your IP address and which model was requested, as any website
+      would. It never receives your text, audio or results.
+    </p>
+    <p>
+      The browser itself enforces this. Every page is sent with a Content Security Policy that only allows connections to this site and
+      the addresses above, so even a bug in our code couldn't send your data anywhere else.
+    </p>
+
+    <h2 id="check">Check it yourself</h2>
+    <p>You don't have to take our word for it. On a computer:</p>
+    <ol>
+      <li>Open a tool, such as <a href="/transcribe/">Transcribe</a>.</li>
+      <li>
+        Open your browser's developer tools: press <kbd>F12</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> on Windows and Linux, or
+        <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>I</kbd> on a Mac. In Safari, first turn on <em>Show features for web developers</em> in
+        Settings → Advanced.
+      </li>
+      <li>Select the <strong>Network</strong> tab and clear the list.</li>
+      <li>Use the tool: open a file and run it.</li>
+      <li>
+        Look at the list. You'll see requests to {DOMAIN} and, the first time only, model downloads from the addresses above. Every
+        request is a download (<code>GET</code>). Nothing is sent out (<code>POST</code> or <code>PUT</code>), and nothing goes anywhere else.
+      </li>
+    </ol>
+    <p>For an even stronger test: after a model has downloaded, turn off Wi-Fi and mobile data. The tool keeps working.</p>
+
+    <h2>What's stored on your device, and how to remove it</h2>
+    <ul>
+      <li><strong>Models</strong> are kept in your browser's cache storage. You can see their sizes and delete them on the <a href="/settings/">Settings</a> page.</li>
+      <li><strong>Saved transcripts and listening positions</strong> are kept in your browser's database for this site. You can delete them inside each tool.</li>
+      <li>To remove everything at once, clear this site's data in your browser settings.</li>
+    </ul>
+
+    <h2>Open source models</h2>
+    <p>Every model and library we use, and its license, is listed on the <a href="/credits/">Credits</a> page.</p>
+  </div>
+</Base>
+
+<style>
+  .lede {
+    font-size: var(--fs-lg);
+    color: var(--c-text-muted);
+  }
+  .hosts {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .hosts li + li {
+    margin-top: 0;
+  }
+</style>

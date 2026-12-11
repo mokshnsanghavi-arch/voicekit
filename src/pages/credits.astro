@@ -1,0 +1,100 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE_NAME } from '../config/site.ts';
+import { MODELS } from '../lib/models/registry.ts';
+import pkg from '../../package.json';
+
+const deps = pkg.dependencies as Record<string, string>;
+
+interface Lib {
+  name: string;
+  version?: string | undefined;
+  license: string;
+  url: string;
+  use: string;
+}
+
+// Every library whose code is shipped to the browser. Licenses were read from
+// each package's own package.json / LICENSE in node_modules.
+const libraries: Lib[] = [
+  { name: 'Transformers.js', version: deps['@huggingface/transformers'], license: 'Apache-2.0', url: 'https://github.com/huggingface/transformers.js', use: 'Runs the speech recognition models' },
+  { name: 'ONNX Runtime Web', version: '1.22.0-dev (bundled with Transformers.js)', license: 'MIT', url: 'https://github.com/microsoft/onnxruntime', use: 'The engine that runs every model' },
+  { name: 'kokoro-js', version: deps['kokoro-js'], license: 'Apache-2.0', url: 'https://github.com/hexgrad/kokoro', use: 'Runs the Kokoro voice model' },
+  { name: 'phonemizer', version: '1.2.1', license: 'Apache-2.0', url: 'https://github.com/xenova/phonemizer.js', use: 'Turns text into pronunciation for Kokoro' },
+  { name: 'eSpeak NG', license: 'GPL-3.0-or-later', url: 'https://github.com/espeak-ng/espeak-ng', use: 'Pronunciation rules, compiled to WebAssembly inside phonemizer. Source code is available at the link.' },
+  { name: 'PDF.js', version: deps['pdfjs-dist'], license: 'Apache-2.0', url: 'https://github.com/mozilla/pdf.js', use: 'Reads text from PDFs (includes Adobe character maps and standard font data, distributed under their own open licenses in the pdf.js package)' },
+  { name: 'JSZip', version: deps['jszip'], license: 'MIT (dual-licensed MIT or GPL-3.0; used under MIT)', url: 'https://github.com/Stuk/jszip', use: 'Opens EPUB e-books' },
+  { name: 'Mammoth', version: deps['mammoth'], license: 'BSD-2-Clause', url: 'https://github.com/mwilliamson/mammoth.js', use: 'Reads Word (.docx) documents' },
+  { name: 'Mediabunny', version: deps['mediabunny'], license: 'MPL-2.0', url: 'https://github.com/Vanilagy/mediabunny', use: 'Writes MP3 files' },
+  { name: 'LAME MP3 encoder', version: '3.100 (via @mediabunny/mp3-encoder)', license: 'LGPL', url: 'https://lame.sourceforge.io/', use: 'Encodes MP3 audio, in a separate worker' },
+  { name: 'idb', version: deps['idb'], license: 'ISC', url: 'https://github.com/jakearchibald/idb', use: 'Saves progress and transcripts on your device' },
+  { name: 'Preact', version: deps['preact'], license: 'MIT', url: 'https://preactjs.com/', use: 'Interactive parts of each page' },
+  { name: 'Astro', version: deps['astro'], license: 'MIT', url: 'https://astro.build/', use: 'Builds the site' },
+];
+---
+
+<Base title="Credits and licenses" description={`The open models and libraries ${SITE_NAME} is built on, with their licenses.`}>
+  <div class="container prose">
+    <h1>Credits and licenses</h1>
+    <p>{SITE_NAME} is built entirely on open models and open-source software. Thank you to everyone who made them.</p>
+
+    <h2>Models</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Model</th><th scope="col">Used for</th><th scope="col">License</th></tr>
+        </thead>
+        <tbody>
+          {
+            MODELS.map((m) => (
+              <tr>
+                <td>
+                  <a href={`https://huggingface.co/${m.repo}`}>{m.name}</a>
+                  <br />
+                  <span class="small muted">{m.repo}</span>
+                </td>
+                <td>{m.task === 'text-to-speech' ? 'Read Aloud' : m.task === 'voice-activity-detection' ? 'Transcribe (skipping silence)' : 'Transcribe'}</td>
+                <td>
+                  <a href={m.license.url}>{m.license.id}</a>
+                  {m.license.note && (
+                    <>
+                      <br />
+                      <span class="small muted">{m.license.note}</span>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">
+      Kokoro was created by hexgrad. Whisper was created by OpenAI. Silero VAD was created by the Silero team. The ONNX versions are
+      published by the onnx-community on Hugging Face.
+    </p>
+
+    <h2>Software</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Library</th><th scope="col">Used for</th><th scope="col">License</th></tr>
+        </thead>
+        <tbody>
+          {
+            libraries.map((l) => (
+              <tr>
+                <td>
+                  <a href={l.url}>{l.name}</a>
+                  {l.version && <span class="small muted"> {l.version}</span>}
+                </td>
+                <td>{l.use}</td>
+                <td>{l.license}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</Base>
