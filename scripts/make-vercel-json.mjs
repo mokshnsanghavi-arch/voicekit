@@ -53,6 +53,7 @@ if (check) {
   }
   if (current !== next) {
     console.error('vercel.json no longer matches dist/_headers (the CSP hashes changed).');
+    if (process.env.VERCEL) { let i = 0; while (i < next.length && next[i] === current[i]) i++; console.error('DIFF_AT ' + i + ' len ' + current.length + '/' + next.length + ' cur=' + JSON.stringify(current.slice(Math.max(0, i - 40), i + 80)) + ' next=' + JSON.stringify(next.slice(Math.max(0, i - 40), i + 80))); }
     if (process.env.VERCEL) console.error('EXPECTED_VERCEL_JSON_START\n' + next + 'EXPECTED_VERCEL_JSON_END');
     console.error('Run: npm run build && npm run vercel:config, then commit vercel.json.');
     process.exit(1);
