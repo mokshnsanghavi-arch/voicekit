@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import PrivacyBadge from '../components/PrivacyBadge.astro';
 import { SITE_NAME, SITE_URL, TAGLINE } from '../config/site.ts';
-import { READ_ALOUD, TRANSCRIBE } from '../config/tools.ts';
+import { READ_ALOUD, SUMMARISE, TRANSCRIBE } from '../config/tools.ts';
 
 const ld = [
   {
@@ -14,41 +14,68 @@ const ld = [
   },
 ];
 const tools = [
-  { info: READ_ALOUD, icon: 'speaker', blurb: 'Listen to text, PDFs, EPUBs and Word documents in a natural voice.' },
-  { info: TRANSCRIBE, icon: 'wave', blurb: 'Turn recordings and videos into editable text with timestamps. Hindi and other Indian languages included.' },
+  {
+    info: READ_ALOUD,
+    icon: 'speaker',
+    blurb: 'Listen to text, PDFs, EPUBs and Word documents in a natural voice.',
+    chips: ['PDF', 'EPUB', 'DOCX', 'Save as MP3'],
+  },
+  {
+    info: TRANSCRIBE,
+    icon: 'wave',
+    blurb: 'Turn recordings and videos into editable text with timestamps. Hindi and other Indian languages included.',
+    chips: ['Audio & video', 'Microphone', 'SRT & VTT'],
+  },
+  {
+    info: SUMMARISE,
+    icon: 'lines',
+    blurb: 'Get the key points of a long article, PDF or transcript in seconds. No download needed.',
+    chips: ['English & Hindi', 'Instant', 'No download'],
+  },
 ];
 ---
 
-<Base title={SITE_NAME} description={`${TAGLINE} Read text aloud and transcribe audio with AI that never leaves your device.`} jsonLd={ld}>
+<Base title={SITE_NAME} description={`${TAGLINE} Read aloud, transcribe and summarise with AI that never leaves your device.`} jsonLd={ld}>
   <div class="container container--wide">
     <section class="hero">
       <PrivacyBadge />
-      <h1>Voice tools that stay on your device</h1>
+      <h1>Voice tools that <span class="hero__accent">stay on your device</span></h1>
       <p class="hero__lede">
-        Read text aloud and turn audio into text, for free. The AI runs inside your browser, so nothing you open, type or record is ever
+        Read text aloud, turn audio into text and summarise long documents, for free. The AI runs inside your browser, so nothing you open, type or record is ever
         uploaded. After the first visit, it works offline.
       </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary btn--large" href="/read-aloud/">Start reading aloud</a>
+        <a class="btn btn--large" href="/transcribe/">Transcribe audio</a>
+      </div>
     </section>
 
     <ul class="tools" role="list">
       {
-        tools.map(({ info, icon, blurb }) => (
+        tools.map(({ info, icon, blurb, chips }) => (
           <li class="tool-card card">
-            <svg class="tool-card__icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">
-              {icon === 'speaker' ? (
-                <path d="M4 9v6h4l5 4V5L8 9H4Zm12.5-1.5a5 5 0 0 1 0 9M19 5a8.5 8.5 0 0 1 0 14" />
-              ) : (
-                <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0" />
-              )}
-            </svg>
+            <span class="icon-tile" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                {icon === 'speaker' ? (
+                  <path d="M4 9v6h4l5 4V5L8 9H4Zm12.5-1.5a5 5 0 0 1 0 9M19 5a8.5 8.5 0 0 1 0 14" />
+                ) : icon === 'lines' ? (
+                  <path d="M5 6h14M5 10h14M5 14h9M5 18h6" />
+                ) : (
+                  <path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0" />
+                )}
+              </svg>
+            </span>
             <h2 class="tool-card__title">
               <a href={`/${info.slug}/`} class="tool-card__link">
                 {info.name}
               </a>
             </h2>
             <p class="muted">{blurb}</p>
+            <ul class="chips" role="list">
+              {chips.map((c) => <li>{c}</li>)}
+            </ul>
             <span class="tool-card__cta" aria-hidden="true">
-              Open {info.name} →
+              Open {info.name} <span class="tool-card__arrow">→</span>
             </span>
           </li>
         ))
@@ -56,17 +83,20 @@ const tools = [
     </ul>
 
     <section class="points">
-      <div>
+      <div class="point">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></svg>
         <h2>No uploads</h2>
         <p class="muted">There is no server. Your files are read by this browser tab and nothing else.</p>
       </div>
-      <div>
+      <div class="point">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M4 4l16 16" /></svg>
         <h2>No accounts</h2>
         <p class="muted">Nothing to sign up for, no tracking, no analytics, no ads.</p>
       </div>
-      <div>
+      <div class="point">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h0M3 3l18 18" /></svg>
         <h2>Works offline</h2>
-        <p class="muted">Each AI model downloads once, with your permission, and then stays on your device.</p>
+        <p class="muted">Each AI model downloads once, with your permission, and then stays on your device. Summarise needs no download at all.</p>
       </div>
     </section>
   </div>
@@ -74,23 +104,43 @@ const tools = [
 
 <style>
   .hero {
-    max-width: 44rem;
-    padding-block: var(--sp-5) var(--sp-6);
+    max-width: 46rem;
+    padding-block: var(--sp-6) var(--sp-7);
   }
   .hero h1 {
     margin-top: var(--sp-4);
+    font-size: clamp(2.25rem, 1.5rem + 3.2vw, 3.75rem);
+    line-height: 1.05;
+  }
+  .hero__accent {
+    background: linear-gradient(120deg, var(--c-accent), var(--c-accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
   .hero__lede {
     font-size: var(--fs-lg);
     color: var(--c-text-muted);
+    max-width: 38rem;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
   }
   .tools {
     display: grid;
     gap: var(--sp-4);
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     list-style: none;
     padding: 0;
     margin: 0;
+  }
+  @media (min-width: 52rem) {
+    .tools {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
   .tools li + li {
     margin-top: 0;
@@ -98,22 +148,19 @@ const tools = [
   .tool-card {
     position: relative;
     display: grid;
-    gap: var(--sp-2);
-    transition: border-color var(--dur) var(--ease);
+    align-content: start;
+    gap: var(--sp-3);
+    padding: var(--sp-6);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
   }
   .tool-card:hover,
   .tool-card:focus-within {
-    border-color: var(--c-accent);
-  }
-  .tool-card__icon {
-    fill: none;
-    stroke: var(--c-accent);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    border-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-border));
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
   }
   .tool-card__title {
-    margin: 0;
+    margin: var(--sp-2) 0 0;
     font-size: var(--fs-xl);
   }
   .tool-card__link {
@@ -124,7 +171,7 @@ const tools = [
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
   }
   .tool-card__link:focus-visible {
     outline: none;
@@ -136,16 +183,53 @@ const tools = [
   .tool-card p {
     margin: 0;
   }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .chips li {
+    margin: 0;
+    padding: 2px var(--sp-3);
+    border-radius: 999px;
+    background: var(--c-surface-2);
+    color: var(--c-text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
   .tool-card__cta {
     color: var(--c-accent);
-    font-weight: 600;
+    font-weight: 650;
     font-size: var(--fs-sm);
+    margin-top: var(--sp-2);
+  }
+  .tool-card__arrow {
+    display: inline-block;
+    transition: transform var(--dur) var(--ease);
+  }
+  .tool-card:hover .tool-card__arrow {
+    transform: translateX(4px);
   }
   .points {
     display: grid;
     gap: var(--sp-5);
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
     margin-top: var(--sp-7);
+    padding-top: var(--sp-6);
+    border-top: 1px solid var(--c-border);
+  }
+  .point svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: var(--c-accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    margin-bottom: var(--sp-2);
   }
   .points h2 {
     font-size: var(--fs-lg);

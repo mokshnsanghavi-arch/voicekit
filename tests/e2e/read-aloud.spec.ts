@@ -143,7 +143,7 @@ test('an EPUB has a chapter picker and saves one audio file per chapter', async 
   await page.getByRole('button', { name: 'Save audio' }).click();
   await page.getByRole('radio', { name: 'WAV' }).check();
   await expect(page.getByRole('checkbox', { name: /One file per chapter/ })).toBeChecked();
-  await page.getByRole('button', { name: 'Create audio file' }).click();
+  await page.getByRole('button', { name: /^(Create audio file|Finish and save|Save audio file)/ }).click();
   const links = page.getByRole('link', { name: /^Save The Small Garden - 0\d/ });
   await expect(links).toHaveCount(2, { timeout: 60_000 });
 
@@ -160,7 +160,7 @@ test('saves an MP3', async ({ page }) => {
   await listen(page);
   await playing(page);
   await page.getByRole('button', { name: 'Save audio' }).click();
-  await page.getByRole('button', { name: 'Create audio file' }).click();
+  await page.getByRole('button', { name: /^(Create audio file|Finish and save|Save audio file)/ }).click();
   const link = page.getByRole('link', { name: /^Save .*\.mp3$/ });
   await expect(link).toBeVisible({ timeout: 60_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
@@ -198,10 +198,11 @@ test('an interrupted export continues where it stopped', async ({ page }) => {
   await playing(page);
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Save audio' }).click();
-  await page.getByRole('button', { name: 'Create audio file' }).click();
+  await page.getByRole('button', { name: /^(Create audio file|Finish and save|Save audio file)/ }).click();
   await expect(page.getByText(/Sentence ([5-9]|\d\d) of 30/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Stop' }).click();
-  await expect(page.getByRole('button', { name: /Continue \(\d+ of 30 done\)/ })).toBeVisible();
+  // With the test's fast stand-in voice, background preparation may already have made every sentence.
+  await expect(page.getByRole('button', { name: /^(Finish and save \(\d+ left\)|Save audio file)$/ })).toBeVisible();
 
   // Survives a reload: progress is in IndexedDB.
   await page.reload();
@@ -209,7 +210,9 @@ test('an interrupted export continues where it stopped', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Text to read aloud' }).fill(text);
   await page.getByRole('button', { name: 'Listen' }).click();
   await page.getByRole('button', { name: 'Save audio' }).click();
-  await page.getByRole('button', { name: /Continue \(\d+ of 30 done\)/ }).click();
+  // Sentences already made (by listening and the stopped export) are reused, so fewer than 30 are left.
+  await expect(page.getByText(/(\d+ of 30|All 30) sentences (are )?ready/)).toBeVisible();
+  await page.getByRole('button', { name: /^(Finish and save \(\d+ left\)|Save audio file)$/ }).click();
   await expect(page.getByRole('link', { name: /^Save .*\.mp3$/ })).toBeVisible({ timeout: 60_000 });
 });
 

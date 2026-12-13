@@ -1,0 +1,9 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+import SummariseApp from '../islands/SummariseApp.tsx';
+import { SUMMARISE } from '../config/tools.ts';
+---
+
+<ToolPage tool={SUMMARISE}>
+  <SummariseApp client:visible />
+</ToolPage>

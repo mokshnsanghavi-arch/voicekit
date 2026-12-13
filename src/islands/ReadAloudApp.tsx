@@ -8,7 +8,9 @@ import { clampText, memoryLimitMB, messages } from '../lib/guard/limits.ts';
 import { startMemoryWatchdog } from '../lib/guard/memory.ts';
 import type { ReadDoc } from '../lib/text/segment.ts';
 import { bindMediaSession, updateMediaSession } from '../lib/tts/media-session.ts';
-import { KokoroPlayer, type Player, type PlayerState } from '../lib/tts/player.ts';
+import { KokoroPlayer, type Player, type PlayerState, type SentenceStore } from '../lib/tts/player.ts';
+import { loadSentence, pruneOldAudio, recordGenTime, storeSentence } from '../lib/tts/audio-cache.ts';
+import { BackgroundRenderer, watchCharging } from '../lib/tts/background.ts';
 import { docIdFor, forgetPosition, loadPosition, resolvePosition, savePosition } from '../lib/tts/positions.ts';
 import { deviceVoices, SpeechPlayer, whenVoicesReady } from '../lib/tts/speech-player.ts';
 import { silentWavUrl } from '../lib/tts/wav.ts';
@@ -19,6 +21,7 @@ import { useTtsWorker } from './read-aloud/useTtsWorker.ts';
 import { VoicePanel } from './read-aloud/VoicePanel.tsx';
 import { useDevice, useModel } from './useModel.ts';
 import './islands.css';
+import './composer.css';
 import './read-aloud/read-aloud.css';
 
 const kokoro = getModel('kokoro-82m');
@@ -41,6 +44,10 @@ export default function ReadAloudApp() {
   const [inputError, setInputError] = useState('');
   const [limitNotice, setLimitNotice] = useState('');
   const [lang, setLang] = useState<Lang>('auto');
+  const [over, setOver] = useState(false);
+  // Words and a rough listening time at normal speed (about 155 words a minute).
+  const words = useMemo(() => (text.match(/\S+/g) ?? []).length, [text]);
+  const listenMinutes = Math.max(1, Math.round(words / 155));
   // Memoised: a large paste would otherwise be scanned again on every render.
   const detected = useMemo(() => detectScript(text), [text]);
   const effectiveLang: 'en' | 'hi' = lang === 'auto' ? (detected === 'devanagari' ? 'hi' : 'en') : lang;
@@ -69,6 +76,28 @@ export default function ReadAloudApp() {
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const playerRef = useRef<Player | null>(null);
+  const docIdRef = useRef<string | null>(null);
+  docIdRef.current = docId;
+  const [charging, setCharging] = useState<boolean | null>(null);
+  useEffect(() => {
+    void pruneOldAudio();
+    return watchCharging(setCharging);
+  }, []);
+  /** Sentences the player makes are kept for "Save audio", and reused when listening again. */
+  const store = useMemo<SentenceStore>(
+    () => ({
+      save: (seg, v, pcm) => {
+        const id = docIdRef.current;
+        if (id) void storeSentence(id, v, seg, pcm);
+      },
+      load: (seg, v) => {
+        const id = docIdRef.current;
+        return id ? loadSentence(id, v, seg) : Promise.resolve(null);
+      },
+      timed: recordGenTime,
+    }),
+    [],
+  );
   const autoStart = useRef<number | null>(null);
   const lastSaved = useRef(0);
 
@@ -249,7 +278,7 @@ export default function ReadAloudApp() {
     const complete = () => batchRef.current?.done ?? true;
     const p: Player =
       engine === 'kokoro' && kokoroClient
-        ? new KokoroPlayer(kokoroClient, doc.segments, audio, events, { voice, rate, start, complete })
+        ? new KokoroPlayer(kokoroClient, doc.segments, audio, events, { voice, rate, start, complete, store })
         : new SpeechPlayer(doc.segments, effectiveLang === 'hi' ? 'hi-IN' : 'en-US', events, { voiceURI: speechVoice, rate, start, complete });
     playerRef.current = p;
     if (autoStart.current !== null) {
@@ -258,6 +287,21 @@ export default function ReadAloudApp() {
     }
     return () => p.destroy();
   }, [doc, engine, kokoroClient]);
+
+  // While plugged in, make the rest of the document's audio in the background so "Save audio" has little left to do.
+  useEffect(() => {
+    if (!doc || !docId || engine !== 'kokoro' || !kokoroClient || !charging) return;
+    const bg = new BackgroundRenderer(kokoroClient, {
+      docId,
+      voice,
+      segments: () => doc.segments,
+      complete: () => batchRef.current?.done ?? true,
+      player: () => (playerRef.current instanceof KokoroPlayer ? playerRef.current : null),
+      allowed: () => true,
+    });
+    bg.start();
+    return () => bg.stop();
+  }, [doc, docId, engine, kokoroClient, voice, charging]);
 
   useEffect(() => playerRef.current?.setRate(rate), [rate]);
   useEffect(() => {
@@ -339,6 +383,25 @@ export default function ReadAloudApp() {
     [doc, toggle],
   );
 
+  // Shortcuts anywhere on the page while listening, except when typing in a field.
+  useEffect(() => {
+    if (stage !== 'listen') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('input, textarea, select, button, a, [contenteditable], .reader')) return;
+      const p = playerRef.current;
+      if (!p || !doc) return;
+      if (e.key === ' ' || e.key === 'k') toggle();
+      else if (e.key === 'ArrowRight' || e.key === 'l') p.seek(Math.min(doc.segments.length - 1, p.current + 1));
+      else if (e.key === 'ArrowLeft' || e.key === 'j') p.seek(Math.max(0, p.current - 1));
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [stage, doc, toggle]);
+
   void docVersion;
   const total = doc?.segments.length ?? 0;
   const modelNeeded = stage === 'listen' && effectiveLang === 'en' && tts.kind !== 'ready';
@@ -360,6 +423,24 @@ export default function ReadAloudApp() {
 
       {stage === 'edit' && (
         <>
+          <div
+            class="composer"
+            data-over={over ? 'true' : 'false'}
+            onDragOver={(e) => {
+              if (!e.dataTransfer?.types.includes('Files')) return;
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={(e) => {
+              if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setOver(false);
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer?.files.length) return;
+              e.preventDefault();
+              setOver(false);
+              void onFile(e.dataTransfer.files[0]);
+            }}
+          >
           <label for="ra-text" class="visually-hidden">
             Text to read aloud
           </label>
@@ -374,6 +455,15 @@ export default function ReadAloudApp() {
             }}
             lang={effectiveLang}
           />
+          <div class="composer__foot small muted">
+            <span>{words > 0 ? `${words.toLocaleString()} words · about ${listenMinutes} min to listen` : 'Tip: you can drop a file onto this box'}</span>
+            <span class="composer__formats">PDF · EPUB · DOCX · TXT · MD</span>
+          </div>
+          <div class="composer__overlay" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>
+            Drop to open the file
+          </div>
+          </div>
           {source && (
             <p class="small muted source-note">
               From <strong>{source.title}</strong>. {source.note ? `${source.note} ` : ''}This is the cleaned-up text: fix anything that looks wrong, then press Listen.{' '}
@@ -406,7 +496,6 @@ export default function ReadAloudApp() {
                 }}
               />
             </label>
-            <span class="small muted">PDF, EPUB, DOCX, TXT or Markdown</span>
           </div>
           <div class="options-row">
             <label>
@@ -534,7 +623,15 @@ export default function ReadAloudApp() {
             />
           )}
           {panel === 'export' && docId && prep.done && (
-            <ExportPanel doc={doc} docId={docId} title={docTitle} voice={voice} client={kokoroClient} onClose={() => setPanel('none')} />
+            <ExportPanel
+              doc={doc}
+              docId={docId}
+              title={docTitle}
+              voice={voice}
+              client={kokoroClient}
+              background={charging === null ? 'off' : charging ? 'charging' : 'battery'}
+              onClose={() => setPanel('none')}
+            />
           )}
 
           {limitNotice && (
@@ -624,9 +721,14 @@ export default function ReadAloudApp() {
                 </label>
               )}
             </div>
-            <p class="small player__status" role="status" aria-live="polite">
-              {statusText}
-            </p>
+            <div class="player__foot">
+              <p class="small player__status" role="status" aria-live="polite">
+                {statusText}
+              </p>
+              <p class="small muted player__keys" aria-hidden="true">
+                <kbd>Space</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> sentence
+              </p>
+            </div>
           </div>
         </>
       )}

@@ -22,17 +22,20 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* A soft indigo glow at the top of every page; purely decorative. */
+  background-image: radial-gradient(60rem 26rem at 50% -8rem, color-mix(in srgb, var(--c-accent) 13%, transparent), transparent 70%);
+  background-repeat: no-repeat;
 }
 
 h1,
 h2,
 h3 {
   line-height: var(--lh-tight);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   margin: 0 0 var(--sp-3);
 }
-h1 { font-size: var(--fs-2xl); }
+h1 { font-size: var(--fs-2xl); letter-spacing: -0.03em; }
 h2 { font-size: var(--fs-xl); margin-top: var(--sp-7); }
 h3 { font-size: var(--fs-lg); margin-top: var(--sp-5); }
 p { margin: 0 0 var(--sp-4); }
@@ -111,11 +114,12 @@ main { flex: 1; padding-block: var(--sp-5) var(--sp-8); }
   font-size: var(--fs-sm);
   cursor: pointer;
   text-decoration: none;
-  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
+.btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:hover { background: var(--c-surface-2); color: var(--c-text); text-decoration: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn--primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-on-accent); }
+.btn--primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--c-accent) 32%, transparent); }
 .btn--primary:hover { background: var(--c-accent-hover); border-color: var(--c-accent-hover); color: var(--c-on-accent); }
 .btn--danger { color: var(--c-danger); border-color: currentColor; }
 .btn--danger:hover { background: var(--c-danger-soft); color: var(--c-danger); }
@@ -126,7 +130,7 @@ main { flex: 1; padding-block: var(--sp-5) var(--sp-8); }
 .card {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: var(--sp-5);
   box-shadow: var(--shadow);
 }
@@ -157,6 +161,33 @@ textarea, input[type='text'], input[type='search'], select {
   border-radius: var(--radius);
   padding: var(--sp-3) var(--sp-4);
   width: 100%;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+textarea:focus, input[type='text']:focus, input[type='search']:focus {
+  outline: none;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-accent) 20%, transparent);
+}
+
+/* Small square tile behind an icon (home cards, empty states). */
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--c-on-accent);
+  background: linear-gradient(135deg, var(--c-accent), var(--c-accent-2));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--c-accent) 30%, transparent);
+}
+.icon-tile svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.icon-tile--quiet { background: var(--c-surface-2); color: var(--c-text-muted); box-shadow: none; }
+
+kbd {
+  border: 1px solid var(--c-border);
+  border-bottom-width: 2px;
+  padding: 0 0.4em;
+  font-size: 0.8em;
 }
 select { min-height: var(--tap); width: auto; }
 

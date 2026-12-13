@@ -6,7 +6,7 @@ export interface Faq {
 }
 
 export interface ToolInfo {
-  slug: 'read-aloud' | 'transcribe';
+  slug: 'read-aloud' | 'transcribe' | 'summarise';
   name: string;
   title: string;
   description: string;
@@ -85,13 +85,51 @@ export const TRANSCRIBE: ToolInfo = {
   ],
 };
 
+export const SUMMARISE: ToolInfo = {
+  slug: 'summarise',
+  name: 'Summarise',
+  title: 'Summarise: free, private text summaries',
+  description:
+    'Get the key points of an article, PDF, document or transcript in seconds, right in your browser. Works in English and Hindi. Nothing is uploaded and there is nothing to download.',
+  heading: 'Summarise',
+  lede: 'Paste text or open a PDF, EPUB or Word file and get the key points. Everything runs on your device, and there is no model to download.',
+  steps: [
+    'Paste or type text, or open a PDF, EPUB, DOCX, TXT or Markdown file. A transcript from the Transcribe tool works well too.',
+    'Pick how long the summary should be: short, medium or long.',
+    'Press Summarise. The key sentences appear straight away, with the main terms of the text.',
+    'Copy the summary or save it as a text file. Switch between bullet points and a paragraph any time.',
+  ],
+  faqs: [
+    {
+      q: 'Is my text uploaded anywhere?',
+      a: `No. ${SITE_NAME} has no server to upload to. The summary is worked out inside this browser tab, and your text is never sent anywhere. You can check this yourself in your browser's developer tools; the privacy page shows how.`,
+    },
+    {
+      q: 'How does it summarise?',
+      a: 'It scores every sentence by how many of the text\'s important terms it contains, picks the best ones while skipping near-repeats, and shows them in their original order. The sentences are your own words, copied as they are, so nothing is rewritten or made up.',
+    },
+    {
+      q: 'Why is there no download?',
+      a: 'Because it picks sentences instead of writing new ones, it needs no AI model. That makes it instant, it works offline from the first visit, and it handles long documents.',
+    },
+    {
+      q: 'Which languages does it work in?',
+      a: 'English and Hindi. It chooses the language by itself from the text.',
+    },
+    {
+      q: 'Does it cost anything?',
+      a: 'No. There are no accounts, subscriptions or usage limits.',
+    },
+  ],
+};
+
 export function softwareAppLd(tool: ToolInfo): object {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: `${tool.name} by ${SITE_NAME}`,
     url: `${SITE_URL}/${tool.slug}/`,
-    applicationCategory: 'MultimediaApplication',
+    applicationCategory: tool.slug === 'summarise' ? 'UtilitiesApplication' : 'MultimediaApplication',
     operatingSystem: 'Any (runs in a web browser)',
     description: tool.description,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

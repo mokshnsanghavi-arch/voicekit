@@ -1,0 +1,11 @@
+/* Summarise */
+.summary { display: grid; gap: var(--sp-3); }
+.summary__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); }
+.summary__stats { margin: 0; }
+.summary__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.summary__keys { margin: 0; }
+.summary__list { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--sp-3); font-size: var(--fs-md); line-height: var(--lh-body); }
+.summary__list li { padding-left: var(--sp-1); }
+.summary__list li::marker { color: var(--c-accent); }
+.summary__para { margin: 0; font-size: var(--fs-md); line-height: var(--lh-body); }
+.summary__note { margin: 0; border-top: 1px solid var(--c-border); padding-top: var(--sp-3); }

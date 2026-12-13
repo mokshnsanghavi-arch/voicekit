@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatBytes } from '../../lib/models/registry.ts';
 import type { ReadDoc } from '../../lib/text/segment.ts';
-import { discardExport, exportStatus, runExport, type ExportFile, type ExportFormat, type ExportProgress } from '../../lib/tts/export.ts';
+import { onAudioChange } from '../../lib/tts/audio-cache.ts';
+import { discardExport, exportStatus, runExport, type AudioStatus, type ExportFile, type ExportFormat, type ExportProgress } from '../../lib/tts/export.ts';
 import type { TtsSpec } from '../../lib/tts/spec.ts';
 import { createWakeLock } from '../../lib/wake-lock.ts';
 import { JobCancelled, JobError, type WorkerClient } from '../../lib/workers/client.ts';
@@ -12,25 +13,42 @@ interface Props {
   title: string;
   voice: string;
   client: WorkerClient<TtsSpec> | null;
+  /** What background preparation is doing, shown under the readiness line. */
+  background: 'charging' | 'battery' | 'off';
   onClose: () => void;
+}
+
+const minutes = (s: number) => Math.max(1, Math.round(s / 60));
+
+/** Tell someone in another tab that the file is ready, by changing this tab's title until they come back. */
+function announceDone(): void {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  const original = document.title;
+  document.title = `Audio ready · ${original}`;
+  document.addEventListener('visibilitychange', () => (document.title = original), { once: true });
 }
 
 /** Rough duration from character count (about 15 characters a second at normal speed). */
 const estimateMinutes = (doc: ReadDoc) => Math.max(1, Math.round(doc.segments.reduce((n, s) => n + s.text.length, 0) / 15 / 60));
 
-export function ExportPanel({ doc, docId, title, voice, client, onClose }: Props) {
+export function ExportPanel({ doc, docId, title, voice, client, background, onClose }: Props) {
   const [format, setFormat] = useState<ExportFormat>('mp3');
   const [perChapter, setPerChapter] = useState(doc.chapters.length > 1);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [files, setFiles] = useState<{ name: string; url: string; size: number }[]>([]);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState<{ done: number; total: number } | null>(null);
+  const [saved, setSaved] = useState<AudioStatus | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const req = { doc, docId, voice };
 
   useEffect(() => {
-    void exportStatus(req).then(setSaved);
+    let live = true;
+    const refresh = () => void exportStatus(req).then((s) => live && setSaved(s));
+    refresh();
+    const off = onAudioChange(refresh);
     return () => {
+      live = false;
+      off();
       abortRef.current?.abort();
     };
   }, [docId, voice, doc]);
@@ -51,7 +69,7 @@ export function ExportPanel({ doc, docId, title, voice, client, onClose }: Props
         onProgress: setProgress,
       });
       setFiles(out.map((f) => ({ name: f.name, url: URL.createObjectURL(f.blob), size: f.blob.size })));
-      setSaved(null);
+      announceDone();
     } catch (err) {
       if (controller.signal.aborted || err instanceof JobCancelled) {
         setSaved(await exportStatus(req));
@@ -89,9 +107,30 @@ export function ExportPanel({ doc, docId, title, voice, client, onClose }: Props
       ) : (
         <>
           <p class="small muted">
-            About {estimateMinutes(doc)} {estimateMinutes(doc) === 1 ? 'minute' : 'minutes'} of audio. It's made on this device, so it takes a while for long documents; keep this tab open.
-            Your progress is saved as it goes.
+            About {estimateMinutes(doc)} {estimateMinutes(doc) === 1 ? 'minute' : 'minutes'} of audio, made on this device. Sentences you've listened to are
+            reused, so only the rest has to be made.
           </p>
+          {saved && (
+            <p class="small" role="status">
+              {saved.done >= saved.total ? (
+                <strong>All {saved.total} sentences are ready. Saving takes a few seconds.</strong>
+              ) : (
+                <>
+                  <strong>
+                    {saved.done} of {saved.total} sentences ready.
+                  </strong>{' '}
+                  {saved.secondsLeft !== null ? `About ${minutes(saved.secondsLeft)} min to make the rest.` : 'The rest is made when you save.'}{' '}
+                  <span class="muted">
+                    {background === 'charging'
+                      ? 'Preparing the rest in the background while plugged in.'
+                      : background === 'battery'
+                        ? 'Plug in to prepare the rest in the background.'
+                        : ''}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
           <div class="options-row">
             <fieldset class="fieldset">
               <legend>Format</legend>
@@ -117,15 +156,14 @@ export function ExportPanel({ doc, docId, title, voice, client, onClose }: Props
           {!running && (
             <div class="tool__bar">
               <button type="button" class="btn btn--primary" onClick={start}>
-                {saved ? `Continue (${saved.done} of ${saved.total} done)` : 'Create audio file'}
+                {!saved || saved.done >= saved.total ? 'Save audio file' : saved.done > 0 ? `Finish and save (${saved.total - saved.done} left)` : 'Create audio file'}
               </button>
-              {saved && (
+              {saved && saved.done > 0 && (
                 <button
                   type="button"
                   class="btn"
                   onClick={async () => {
                     await discardExport(req);
-                    setSaved(null);
                   }}
                 >
                   Start over

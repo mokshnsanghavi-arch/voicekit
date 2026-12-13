@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { SITE_URL } from '../config/site.ts';
 
 /** Indexable pages only (settings and 404 are noindex). */
-export const PAGES = ['/', '/read-aloud/', '/transcribe/', '/privacy/', '/credits/'];
+export const PAGES = ['/', '/read-aloud/', '/transcribe/', '/summarise/', '/privacy/', '/credits/'];
 
 export const GET: APIRoute = () => {
   const urls = PAGES.map((p) => `  <url><loc>${SITE_URL}${p}</loc></url>`).join('\n');

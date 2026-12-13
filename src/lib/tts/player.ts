@@ -27,6 +27,14 @@ export interface Player {
   destroy(): void;
 }
 
+/** Where generated sentences are kept between listening and "Save audio" (see audio-cache.ts). */
+export interface SentenceStore {
+  save(seg: Segment, voice: string, pcm: Int16Array): void;
+  load(seg: Segment, voice: string): Promise<Int16Array | null>;
+  /** How long one sentence took to make, for time-left estimates. */
+  timed?(seconds: number): void;
+}
+
 /**
  * Keep generating in the background until this much speech (in seconds of listening time)
  * is ready beyond the sentence being read, so the next sentence is always prepared
@@ -71,6 +79,9 @@ export class KokoroPlayer implements Player {
 
   private ready = new Map<number, Int16Array>();
   private inflight: { index: number; job: Job<TtsSpec['result']> } | null = null;
+  /** A stored sentence is being read back instead of generated. */
+  private loading: number | null = null;
+  private readonly store: SentenceStore | null;
   /** Bumped when the voice changes, so audio generated for the old voice is ignored. */
   private epoch = 0;
   private block: PlayBlock | null = null;
@@ -96,8 +107,9 @@ export class KokoroPlayer implements Player {
     private readonly segments: Segment[],
     private readonly audio: HTMLAudioElement,
     private readonly ev: PlayerEvents,
-    opts: { voice: string; rate: number; start?: number; complete?: () => boolean },
+    opts: { voice: string; rate: number; start?: number; complete?: () => boolean; store?: SentenceStore },
   ) {
+    this.store = opts.store ?? null;
     this.complete = opts.complete ?? (() => true);
     this.voice = opts.voice;
     this.rate = opts.rate;
@@ -133,6 +145,16 @@ export class KokoroPlayer implements Player {
     on('error', () => {
       if (this.block && audio.src === this.block.url) this.setState('error', 'The audio could not be played. Press play to try again.');
     });
+  }
+
+  /** True while the player is waiting on the voice model (background work should not queue ahead of it). */
+  get generating(): boolean {
+    return this.inflight !== null || this.loading !== null;
+  }
+
+  /** The last sentence the player itself will prepare ahead of the one being read. */
+  get windowEnd(): number {
+    return Math.min(this.segments.length - 1, this.current + MAX_AHEAD_SEGMENTS);
   }
 
   play(from?: number): void {
@@ -191,6 +213,7 @@ export class KokoroPlayer implements Player {
     this.ready.clear();
     this.inflight?.job.cancel();
     this.inflight = null;
+    this.loading = null;
     const wasPlaying = this.wantPlay;
     this.rebuffering = false;
     this.haltAudio();
@@ -415,7 +438,7 @@ export class KokoroPlayer implements Player {
    * current one to finish, until TARGET_AHEAD_SECONDS of speech is ready beyond it.
    */
   private pump(): void {
-    if (this.inflight) return;
+    if (this.inflight || this.loading !== null) return;
     let n = -1;
     let aheadSeconds = 0;
     const limit = Math.min(this.segments.length - 1, this.current + MAX_AHEAD_SEGMENTS);
@@ -431,6 +454,27 @@ export class KokoroPlayer implements Player {
     if (n === -1) return;
     const seg = this.segments[n];
     if (!seg) return;
+    if (!this.store) return this.generate(n, seg);
+    // Already made (while listening earlier, or by background preparation)? Read it back instead.
+    const epoch = this.epoch;
+    const voice = this.voice;
+    this.loading = n;
+    this.store
+      .load(seg, voice)
+      .catch(() => null)
+      .then((pcm) => {
+        if (this.loading === n) this.loading = null;
+        if (epoch !== this.epoch || this.state === 'error') return;
+        if (!pcm) return this.generate(n, seg);
+        this.ready.set(n, pcm);
+        this.prepareNext();
+        if (this.state === 'buffering' && this.wantPlay && this.ready.has(this.current)) this.startOrBuffer(this.current);
+        this.pump();
+      });
+  }
+
+  private generate(n: number, seg: Segment): void {
+    if (this.inflight) return;
     const epoch = this.epoch;
     const startedAt = performance.now();
     const job = this.client.run({ text: toSpeakable(seg.text), voice: this.voice, speed: 1 });
@@ -446,8 +490,11 @@ export class KokoroPlayer implements Player {
     job.promise
       .then(({ pcm }) => {
         if (epoch !== this.epoch) return;
+        this.store?.timed?.((performance.now() - startedAt) / 1000);
         recordStat({ genSeconds: (performance.now() - startedAt) / 1000, audioSeconds: pcm.length / SAMPLE_RATE, ready: this.ready.size, state: this.state });
-        this.ready.set(n, toInt16(pcm));
+        const audio = toInt16(pcm);
+        this.ready.set(n, audio);
+        this.store?.save(seg, this.voice, audio);
         this.prepareNext();
         if (this.state === 'buffering' && this.wantPlay && this.ready.has(this.current)) this.startOrBuffer(this.current);
       })

@@ -17,6 +17,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: '/read-aloud/', label: 'Read Aloud' },
   { href: '/transcribe/', label: 'Transcribe' },
+  { href: '/summarise/', label: 'Summarise' },
   { href: '/settings/', label: 'Settings' },
   { href: '/privacy/', label: 'Privacy' },
 ];

@@ -5,6 +5,7 @@ const PAGES = [
   { path: '/', h1: 'Voice tools that stay on your device' },
   { path: '/read-aloud/', h1: 'Read Aloud' },
   { path: '/transcribe/', h1: 'Transcribe' },
+  { path: '/summarise/', h1: 'Summarise' },
   { path: '/privacy/', h1: 'Privacy' },
   { path: '/credits/', h1: 'Credits and licenses' },
   { path: '/settings/', h1: 'Settings and storage' },
@@ -25,7 +26,7 @@ for (const p of PAGES) {
 test('tool pages are useful without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  for (const path of ['/read-aloud/', '/transcribe/']) {
+  for (const path of ['/read-aloud/', '/transcribe/', '/summarise/']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('link', { name: /Runs on your device/ })).toBeVisible();
@@ -43,6 +44,8 @@ test('the main input is visible without scrolling on a phone', async ({ browser 
   await expect(page.getByRole('textbox', { name: 'Text to read aloud' })).toBeInViewport();
   await page.goto('/transcribe/');
   await expect(page.getByText('Drop an audio or video file here')).toBeInViewport();
+  await page.goto('/summarise/');
+  await expect(page.getByRole('textbox', { name: 'Text to summarise' })).toBeInViewport();
   await context.close();
 });
 

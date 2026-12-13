@@ -2,24 +2,27 @@
 :root {
   color-scheme: light dark;
 
-  /* Warm neutrals + one accent (deep teal). */
-  --c-bg: #faf7f2;
+  /* Cool neutrals + one accent (calm indigo). */
+  --c-bg: #f6f7fb;
   --c-surface: #ffffff;
-  --c-surface-2: #f2ede5;
-  --c-border: #ddd5c8;
-  --c-border-strong: #8a8174;
-  --c-text: #231f1a;
-  --c-text-muted: #5b5349;
-  --c-accent: #1d6b5f;
-  --c-accent-hover: #155248;
+  --c-surface-2: #eef0f7;
+  --c-border: #dde0ec;
+  --c-border-strong: #7a7f99;
+  --c-text: #191b29;
+  --c-text-muted: #525871;
+  --c-accent: #4f46e5;
+  --c-accent-hover: #4338ca;
   --c-on-accent: #ffffff;
-  --c-accent-soft: #e1eee8;
-  --c-accent-soft-text: #134a41;
-  --c-danger: #a33427;
-  --c-danger-soft: #f8e5e1;
-  --c-highlight: #fbe6a6;
-  --c-highlight-text: #231f1a;
-  --c-focus: #1d6b5f;
+  --c-accent-soft: #e9e8fd;
+  --c-accent-soft-text: #3730a3;
+  --c-danger: #b42318;
+  --c-danger-soft: #fdeceb;
+  --c-highlight: #dcdcfd;
+  --c-highlight-text: #191b29;
+  --c-focus: #4f46e5;
+  /* Decorative only (gradients, glows); never used for text. */
+  --c-accent-2: #8b5cf6;
+  --c-glass: rgb(246 247 251 / 0.82);
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -45,7 +48,8 @@
   --radius-sm: 6px;
   --radius: 12px;
   --radius-lg: 20px;
-  --shadow: 0 1px 2px rgb(35 31 26 / 0.06), 0 4px 16px rgb(35 31 26 / 0.06);
+  --shadow: 0 1px 2px rgb(25 27 41 / 0.05), 0 6px 20px rgb(25 27 41 / 0.07);
+  --shadow-lg: 0 2px 4px rgb(25 27 41 / 0.06), 0 18px 48px rgb(79 70 229 / 0.14);
 
   --content-width: 46rem;
   --wide-width: 68rem;
@@ -57,24 +61,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --c-bg: #181512;
-    --c-surface: #221e1a;
-    --c-surface-2: #2b2621;
-    --c-border: #3b352e;
-    --c-border-strong: #8f857a;
-    --c-text: #f3ede4;
-    --c-text-muted: #bcb2a5;
-    --c-accent: #72c6b3;
-    --c-accent-hover: #93d6c6;
-    --c-on-accent: #0e1f1b;
-    --c-accent-soft: #1f3a34;
-    --c-accent-soft-text: #b8e6da;
-    --c-danger: #f19a8c;
-    --c-danger-soft: #3b211d;
-    --c-highlight: #5a4a1c;
-    --c-highlight-text: #fff8e6;
-    --c-focus: #72c6b3;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+    --c-bg: #0e1016;
+    --c-surface: #161924;
+    --c-surface-2: #1e2230;
+    --c-border: #2a2f40;
+    --c-border-strong: #7b819c;
+    --c-text: #eceef7;
+    --c-text-muted: #a6acc3;
+    --c-accent: #a5b4fc;
+    --c-accent-hover: #c7d2fe;
+    --c-on-accent: #1e1b4b;
+    --c-accent-soft: #232848;
+    --c-accent-soft-text: #c7d2fe;
+    --c-danger: #f4a09a;
+    --c-danger-soft: #3a1c1f;
+    --c-highlight: #3b3f8f;
+    --c-highlight-text: #ffffff;
+    --c-focus: #a5b4fc;
+    --c-accent-2: #c4b5fd;
+    --c-glass: rgb(14 16 22 / 0.78);
+    --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.45);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.3);
   }
 }
 

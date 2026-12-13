@@ -15,11 +15,20 @@ const { tool } = Astro.props;
   </ol>
 
   <h2 id="privacy-heading">Your privacy</h2>
-  <p>
-    {SITE_NAME} has no server. The AI model runs inside your browser, so your {tool.slug === 'read-aloud' ? 'text and documents' : 'recordings and transcripts'} never
-    leave this device. The only downloads are this site's own files and the model itself, from Hugging Face.
-    <a href="/privacy/">See how to check this yourself</a>.
-  </p>
+  {
+    tool.slug === 'summarise' ? (
+      <p>
+        {SITE_NAME} has no server, and Summarise needs no AI model, so there is nothing to download. Your text is processed inside this browser tab and never leaves this device.{' '}
+        <a href="/privacy/">See how to check this yourself</a>.
+      </p>
+    ) : (
+      <p>
+        {SITE_NAME} has no server. The AI model runs inside your browser, so your{' '}
+        {tool.slug === 'read-aloud' ? 'text and documents' : 'recordings and transcripts'} never leave this device. The only downloads
+        are this site's own files and the model itself, from Hugging Face. <a href="/privacy/">See how to check this yourself</a>.
+      </p>
+    )
+  }
 
   <h2 id="faq-heading">Questions</h2>
   {

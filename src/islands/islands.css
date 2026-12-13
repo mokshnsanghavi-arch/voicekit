@@ -17,7 +17,7 @@
 .model-card__error p { color: var(--c-danger); }
 
 /* Tool shell */
-.tool { display: grid; gap: var(--sp-4); }
+.tool { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
 .tool__input {
   min-height: 12rem;
   resize: vertical;
@@ -96,3 +96,50 @@
 
 /* A visually hidden file input inside a button-styled label still needs a visible focus ring. */
 .btn:has(input:focus-visible) { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+
+/* Model card polish */
+.model-card { border-color: color-mix(in srgb, var(--c-accent) 35%, var(--c-border)); }
+.model-card__head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.model-card__head .model-card__title { margin: 0; }
+.model-card progress { height: 12px; }
+
+/* Shared by every tool (moved here so Summarise and Translate get them too). */
+.tool__error {
+  border-left: 4px solid var(--c-danger);
+  background: var(--c-danger-soft);
+  color: var(--c-text);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  margin: 0;
+}
+
+.status:empty { display: none; }
+.progress { display: grid; gap: var(--sp-2); }
+.progress p { margin: 0; }
+.progress progress { width: 100%; }
+
+.source-note { margin: 0; }
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--c-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+  min-height: 0;
+}
+.link-button:hover { color: var(--c-accent-hover); }
+
+.keychips { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; padding: 0; margin: 0; }
+.keychips li {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: 999px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-soft-text);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+}
+.model-note { margin: 0; padding: var(--sp-3) var(--sp-4); background: var(--c-surface-2); border-radius: var(--radius-sm); }

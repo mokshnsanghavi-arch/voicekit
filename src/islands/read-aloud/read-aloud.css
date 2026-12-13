@@ -1,17 +1,4 @@
 /* Read Aloud */
-.source-note { margin: 0; }
-.link-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--c-accent);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-  min-height: 0;
-}
-.link-button:hover { color: var(--c-accent-hover); }
 .error-text {
   color: var(--c-danger);
   background: var(--c-danger-soft);
@@ -21,7 +8,7 @@
 }
 
 .listen-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-.listen-head__title { margin: 0; font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listen-head__title { min-width: 0; margin: 0; font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .resume {
   display: flex;
@@ -129,3 +116,30 @@
 .voice-row__label { display: flex; align-items: center; gap: var(--sp-3); cursor: pointer; min-height: var(--tap); }
 .voice-row__label input { width: 1.1rem; height: 1.1rem; accent-color: var(--c-accent); }
 .file-list { list-style: none; padding: 0; display: grid; gap: var(--sp-2); }
+
+/* ---------- Composer (edit stage) ---------- */
+/* ---------- Player polish ---------- */
+.player {
+  background: var(--c-glass);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  backdrop-filter: saturate(1.6) blur(14px);
+}
+@media (min-width: 46rem) {
+  .player { border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: var(--sp-3) var(--sp-5); }
+}
+/* Phones: keep the player above the bottom tab bar. */
+@media (max-width: 40rem) {
+  .player { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+.player__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.player__keys { margin: 0; }
+.player__keys kbd { background: var(--c-surface); }
+@media (max-width: 40rem), (hover: none) {
+  .player__keys { display: none; }
+}
+.reader {
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5) var(--sp-6) var(--sp-7);
+  max-width: 100%;
+}
+.seg[aria-current='true'] { border-radius: 6px; }

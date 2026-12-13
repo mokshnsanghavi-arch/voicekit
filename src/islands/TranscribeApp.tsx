@@ -68,6 +68,9 @@ export default function TranscribeApp() {
   const [withTimestamps, setWithTimestamps] = useState(true);
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState('');
+  // Playback linked to the transcript: click a time to jump there; the line being heard is highlighted.
+  const mediaRef = useRef<HTMLAudioElement>(null);
+  const [active, setActive] = useState(-1);
 
   const recording = useRef<Recording | null>(null);
   const recStart = useRef(0);
@@ -251,6 +254,24 @@ export default function TranscribeApp() {
     }
   }
 
+  function playFrom(seconds: number) {
+    const m = mediaRef.current;
+    if (!m) return;
+    m.currentTime = seconds;
+    void m.play().catch(() => {});
+  }
+  function onTime() {
+    const m = mediaRef.current;
+    if (!m) return;
+    const t = m.currentTime;
+    let i = -1;
+    for (let k = 0; k < segments.length; k++) {
+      if ((segments[k]?.start ?? Infinity) <= t) i = k;
+      else break;
+    }
+    if (i !== active) setActive(i);
+  }
+
   const pct = phase.kind === 'working' ? Math.min(100, Math.round((phase.done / Math.max(1, phase.total)) * 100)) : 0;
 
   return (
@@ -269,6 +290,11 @@ export default function TranscribeApp() {
           pick(e.dataTransfer?.files[0]);
         }}
       >
+        <span class="icon-tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </span>
         <p class="dropzone__title">{source ? source.name : 'Drop an audio or video file here'}</p>
         <p class="dropzone__hint small muted">
           {source ? `${formatBytes(source.blob.size)} · tap to choose a different file` : 'or tap to choose one · MP3, M4A, WAV, OGG, WebM, MP4, MOV'}
@@ -303,7 +329,7 @@ export default function TranscribeApp() {
           <strong>{mic.message}</strong> {mic.hint}
         </p>
       )}
-      {source?.recorded && previewUrl && (
+      {source?.recorded && previewUrl && segments.length === 0 && (
         <audio class="preview" controls src={previewUrl} aria-label="Play back your recording" />
       )}
 
@@ -431,10 +457,23 @@ export default function TranscribeApp() {
               </button>
             </div>
           </div>
+          {previewUrl && (
+            <audio
+              ref={mediaRef}
+              class="transcript__player"
+              controls
+              src={previewUrl}
+              aria-label="Play the audio alongside the transcript"
+              onTimeUpdate={onTime}
+              onSeeked={onTime}
+            />
+          )}
           <ol class="transcript__list">
             {segments.map((s, i) => (
-              <li key={`${i}-${s.start}`} class="segment">
-                <span class="segment__time">{clock(s.start)}</span>
+              <li key={`${i}-${s.start}`} class={`segment${i === active ? ' segment--active' : ''}`} aria-current={i === active ? 'true' : undefined}>
+                <button type="button" class="segment__time" onClick={() => playFrom(s.start)} aria-label={`Play from ${clock(s.start)}`} disabled={!previewUrl}>
+                  {clock(s.start)}
+                </button>
                 <textarea
                   class="segment__text"
                   rows={Math.max(1, Math.ceil(s.text.length / 70))}

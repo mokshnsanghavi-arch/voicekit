@@ -1,0 +1,48 @@
+/* The text box that also accepts a dropped file. Shared by Read Aloud, Summarise and Translate. */
+.composer {
+  position: relative;
+  display: grid;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.composer:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-accent) 18%, transparent), var(--shadow);
+}
+.composer .tool__input {
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: transparent;
+  min-height: 14rem;
+  padding: var(--sp-4) var(--sp-5);
+}
+.composer .tool__input:focus { box-shadow: none; }
+.composer__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-5);
+  border-top: 1px solid var(--c-border);
+}
+.composer__formats { letter-spacing: 0.02em; }
+.composer__overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  align-content: center;
+  gap: var(--sp-2);
+  border-radius: inherit;
+  border: 2px dashed var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent-soft) 92%, transparent);
+  color: var(--c-accent-soft-text);
+  font-weight: 650;
+  pointer-events: none;
+}
+.composer__overlay svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.composer[data-over='true'] .composer__overlay { display: grid; }
+

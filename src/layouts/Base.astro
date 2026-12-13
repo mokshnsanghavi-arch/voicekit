@@ -29,8 +29,8 @@ const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#181512" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1016" media="(prefers-color-scheme: dark)" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
@@ -89,37 +89,68 @@ const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
         </ul>
       </div>
     </footer>
+    <nav class="tabbar" aria-label="Tools">
+      <a href="/" aria-current={current === '/' ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1v-7.5Z" /></svg>
+        <span>Home</span>
+      </a>
+      <a href="/read-aloud/" aria-current={current === '/read-aloud/' ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5-1.5a5 5 0 0 1 0 9" /></svg>
+        <span>Read Aloud</span>
+      </a>
+      <a href="/transcribe/" aria-current={current === '/transcribe/' ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h1M8 8v8M12 5v14M16 9v6M20 11v2" /></svg>
+        <span>Transcribe</span>
+      </a>
+      <a href="/summarise/" aria-current={current === '/summarise/' ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" /></svg>
+        <span>Summarise</span>
+      </a>
+      <a href="/settings/" aria-current={current === '/settings/' ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1A2 2 0 1 1 19.8 7l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
+        <span>Settings</span>
+      </a>
+    </nav>
   </body>
 </html>
 
 <style>
   .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     border-bottom: 1px solid var(--c-border);
-    background: var(--c-bg);
+    background: var(--c-glass);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    backdrop-filter: saturate(1.6) blur(14px);
   }
   .site-header__inner {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2) var(--sp-4);
-    padding-block: var(--sp-3);
+    padding-block: var(--sp-2);
   }
   .brand {
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
-    font-weight: 700;
+    font-weight: 750;
     font-size: var(--fs-lg);
+    letter-spacing: -0.02em;
     color: var(--c-text);
     text-decoration: none;
     min-height: var(--tap);
   }
+  .brand:hover {
+    color: var(--c-text);
+  }
   .brand__mark {
     color: var(--c-accent);
+    filter: drop-shadow(0 4px 10px rgb(79 70 229 / 0.35));
   }
   .brand__bars {
-    stroke: var(--c-bg);
+    stroke: var(--c-surface);
   }
   .nav {
     display: flex;
@@ -128,21 +159,6 @@ const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
     margin: 0;
     padding: 0;
   }
-  nav {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  @media (max-width: 40rem) {
-    nav {
-      margin-inline: calc(-1 * var(--sp-3));
-      padding-inline: var(--sp-1);
-      width: calc(100% + 2 * var(--sp-3));
-    }
-    .nav a {
-      padding: 0 var(--sp-2);
-    }
-  }
   .nav li + li {
     margin-top: 0;
   }
@@ -150,13 +166,14 @@ const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    min-height: var(--tap);
+    min-height: 40px;
     padding: 0 var(--sp-3);
     border-radius: 999px;
-    color: var(--c-text);
+    color: var(--c-text-muted);
     text-decoration: none;
     font-size: var(--fs-sm);
-    font-weight: 550;
+    font-weight: 600;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
   }
   .nav a:hover {
     background: var(--c-surface-2);
@@ -165,6 +182,56 @@ const ld = jsonLd.map((o) => JSON.stringify(o).replace(/</g, '\\u003c'));
   .nav a[aria-current='page'] {
     background: var(--c-accent-soft);
     color: var(--c-accent-soft-text);
+  }
+
+  /* Phones: tools move to a bottom tab bar, within thumb reach. */
+  .tabbar {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .site-header nav {
+      display: none;
+    }
+    .tabbar {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + env(safe-area-inset-bottom));
+      background: var(--c-glass);
+      -webkit-backdrop-filter: saturate(1.6) blur(14px);
+      backdrop-filter: saturate(1.6) blur(14px);
+      border-top: 1px solid var(--c-border);
+    }
+    .tabbar a {
+      display: grid;
+      justify-items: center;
+      gap: 2px;
+      padding: var(--sp-2) 0;
+      border-radius: var(--radius);
+      color: var(--c-text-muted);
+      text-decoration: none;
+      font-size: 0.625rem;
+      font-weight: 600;
+      min-width: 0;
+    }
+    .tabbar svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .tabbar a[aria-current='page'] {
+      color: var(--c-accent-soft-text);
+      background: var(--c-accent-soft);
+    }
+    :global(body) {
+      padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    }
   }
   main:focus {
     outline: none;

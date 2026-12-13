@@ -1,9 +1,11 @@
-import { chunkKey, db, type ChunkRecord, type JobRecord } from '../storage/db.ts';
+import { chunkKey, db, type ChunkRecord } from '../storage/db.ts';
+import { audioJobId, clearAudio, estimateSeconds, readySet, recordGenTime, storeSentence } from './audio-cache.ts';
+import { setExportRunning } from './background.ts';
 import type { ReadDoc } from '../text/segment.ts';
 import { toSpeakable } from '../text/speakable.ts';
 import type { WorkerClient } from '../workers/client.ts';
 import type { TtsSpec } from './spec.ts';
-import { SAMPLE_RATE, silence, toInt16, wavHeader } from './wav.ts';
+import { SAMPLE_RATE, wavHeader } from './wav.ts';
 
 export type ExportFormat = 'mp3' | 'wav';
 
@@ -28,73 +30,63 @@ export interface ExportProgress {
   stage: 'generating' | 'encoding';
 }
 
-/** Identifies an export so an interrupted one can be resumed with the same settings. */
-export function exportJobId(r: Pick<ExportRequest, 'docId' | 'voice' | 'doc'>): string {
-  // Segment count guards against resuming after the text was edited.
-  return `export:${r.docId}:${r.voice}:${r.doc.segments.length}`;
+export interface AudioStatus {
+  /** Sentences whose audio is already stored. */
+  done: number;
+  total: number;
+  /** Rough seconds to make the rest, once a sentence has been timed on this device. */
+  secondsLeft: number | null;
 }
 
-export async function exportStatus(r: Pick<ExportRequest, 'docId' | 'voice' | 'doc'>): Promise<{ done: number; total: number } | null> {
-  try {
-    const job = await (await db()).get('jobs', exportJobId(r));
-    if (!job || job.status === 'done') return null;
-    const done = await (await db()).countFromIndex('chunks', 'jobId', job.jobId);
-    return { done, total: job.totalPieces ?? r.doc.segments.length };
-  } catch {
-    return null;
-  }
+/** How much of the document's audio is already made (by listening, background preparation or an earlier export). */
+export async function exportStatus(r: Pick<ExportRequest, 'docId' | 'voice' | 'doc'>): Promise<AudioStatus> {
+  const ready = await readySet(audioJobId(r.docId, r.voice));
+  const total = r.doc.segments.length;
+  const done = r.doc.segments.reduce((n, s) => n + (ready.has(s.i) ? 1 : 0), 0);
+  return { done, total, secondsLeft: estimateSeconds(total - done) };
 }
 
 /**
- * Generate audio for every segment, saving each one to IndexedDB as it's made
- * (so a reload or crash resumes rather than restarting), then assemble the
+ * Make any sentences that are still missing (each is stored as it's made, so a
+ * reload or crash resumes rather than restarting), then join and encode the
  * file(s). The audio is generated at normal speed; the WAV/MP3 is 24 kHz mono.
+ * Stored sentences are kept afterwards, so saving again (or in the other format)
+ * only re-encodes.
  */
 export async function runExport(
   r: ExportRequest,
-  client: WorkerClient<TtsSpec>,
+  client: Pick<WorkerClient<TtsSpec>, 'run'>,
   opts: { signal: AbortSignal; onProgress: (p: ExportProgress) => void },
 ): Promise<ExportFile[]> {
-  const database = await db();
-  const jobId = exportJobId(r);
+  const jobId = audioJobId(r.docId, r.voice);
   const total = r.doc.segments.length;
-  const existing = await database.get('jobs', jobId);
-  const job: JobRecord = existing ?? {
-    jobId,
-    tool: 'read-aloud-export',
-    inputKey: r.docId,
-    settings: { voice: r.voice },
-    partials: [],
-    totalPieces: total,
-    status: 'running',
-    updatedAt: Date.now(),
-  };
-  await database.put('jobs', { ...job, status: 'running', updatedAt: Date.now() });
-
-  const doneKeys = new Set(await database.getAllKeysFromIndex('chunks', 'jobId', jobId));
-  let done = doneKeys.size;
+  const ready = await readySet(jobId);
+  let done = r.doc.segments.reduce((n, s) => n + (ready.has(s.i) ? 1 : 0), 0);
   opts.onProgress({ done, total, stage: 'generating' });
 
-  for (const seg of r.doc.segments) {
-    const key = chunkKey(jobId, seg.i);
-    if (doneKeys.has(key)) continue;
-    opts.signal.throwIfAborted();
-    const running = client.run({ text: toSpeakable(seg.text), voice: r.voice, speed: 1 });
-    const onAbort = () => running.cancel();
-    opts.signal.addEventListener('abort', onAbort, { once: true });
-    let pcm: Float32Array;
-    try {
-      pcm = (await running.promise).pcm;
-    } finally {
-      opts.signal.removeEventListener('abort', onAbort);
+  setExportRunning(true);
+  try {
+    for (const seg of r.doc.segments) {
+      if (ready.has(seg.i)) continue;
+      opts.signal.throwIfAborted();
+      const started = performance.now();
+      const running = client.run({ text: toSpeakable(seg.text), voice: r.voice, speed: 1 });
+      const onAbort = () => running.cancel();
+      opts.signal.addEventListener('abort', onAbort, { once: true });
+      let pcm: Float32Array;
+      try {
+        pcm = (await running.promise).pcm;
+      } finally {
+        opts.signal.removeEventListener('abort', onAbort);
+      }
+      recordGenTime((performance.now() - started) / 1000);
+      await storeSentence(r.docId, r.voice, seg, pcm);
+      if (!ready.has(seg.i)) throw new Error('Storage is unavailable, so the audio file cannot be assembled.');
+      done++;
+      opts.onProgress({ done, total, stage: 'generating' });
     }
-    const audio = toInt16(pcm);
-    const pause = silence(seg.pauseAfterMs);
-    const joined = new Int16Array(audio.length + pause.length);
-    joined.set(audio);
-    await database.put('chunks', { key, jobId, index: seg.i, data: joined.buffer });
-    done++;
-    opts.onProgress({ done, total, stage: 'generating' });
+  } finally {
+    setExportRunning(false);
   }
 
   // Assemble: one file for the whole document, or one per chapter.
@@ -113,18 +105,12 @@ export async function runExport(
     encoded += g.last - g.first + 1;
     opts.onProgress({ done: encoded, total, stage: 'encoding' });
   }
-
-  // Done: the files are in memory for the user to save; free the stored pieces.
-  await database.delete('chunks', IDBKeyRange.bound(`${jobId}:`, `${jobId}:￿`));
-  await database.delete('jobs', jobId);
   return files;
 }
 
-export async function discardExport(r: Pick<ExportRequest, 'docId' | 'voice' | 'doc'>): Promise<void> {
-  const database = await db();
-  const jobId = exportJobId(r);
-  await database.delete('chunks', IDBKeyRange.bound(`${jobId}:`, `${jobId}:￿`));
-  await database.delete('jobs', jobId);
+/** "Start over": forget every stored sentence for this document and voice. */
+export async function discardExport(r: Pick<ExportRequest, 'docId' | 'voice'>): Promise<void> {
+  await clearAudio(r.docId, r.voice);
 }
 
 /**

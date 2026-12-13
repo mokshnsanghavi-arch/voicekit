@@ -45,9 +45,16 @@ export function ModelConsent({ model, variant, state, onStart, onCancel, reason,
   const total = variantBytes(variant);
   return (
     <section class="model-card card" aria-labelledby={`mc-${model.id}`}>
-      <h3 id={`mc-${model.id}`} class="model-card__title" ref={headingRef} tabIndex={-1}>
-        Download {model.name} ({formatBytes(total)})
-      </h3>
+      <div class="model-card__head">
+        <span class="icon-tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+          </svg>
+        </span>
+        <h3 id={`mc-${model.id}`} class="model-card__title" ref={headingRef} tabIndex={-1}>
+          Download {model.name} ({formatBytes(total)})
+        </h3>
+      </div>
       {reason && <p class="model-card__reason small">{reason}</p>}
       <p class="small">
         {model.summary} It downloads once from Hugging Face and then stays on this device, so the tool works offline.
@@ -70,7 +77,7 @@ export function ModelConsent({ model, variant, state, onStart, onCancel, reason,
           <progress max={total} value={state.progress.loaded} aria-label={`Downloading ${model.name}`} />
           <div class="model-card__row">
             <span class="small">
-              {mb(state.progress.loaded)} MB of {mb(total)} MB
+              <strong>{Math.floor((state.progress.loaded / total) * 100)}%</strong> · {mb(state.progress.loaded)} MB of {mb(total)} MB
             </span>
             <span class="visually-hidden" aria-live="polite">
               {Math.floor((state.progress.loaded / total) * 10) * 10}% downloaded
