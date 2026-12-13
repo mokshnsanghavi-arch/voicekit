@@ -53,3 +53,9 @@
 .dropzone .icon-tile { margin-bottom: var(--sp-2); }
 .dropzone { box-shadow: var(--shadow); }
 .dropzone:hover { border-color: var(--c-accent); }
+
+/* Listen to the transcript (same voices as Read Aloud). */
+.listen { display: grid; gap: var(--sp-3); }
+.listen__panel { display: grid; gap: var(--sp-3); }
+.listen__now { margin: 0; padding: var(--sp-3); border-radius: var(--radius); background: var(--c-surface-2); min-height: 3.2rem; overflow-wrap: anywhere; }
+.listen__start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }

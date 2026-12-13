@@ -11,6 +11,7 @@ import type { Segment } from '../lib/stt/spec.ts';
 import { createWakeLock } from '../lib/wake-lock.ts';
 import { JobCancelled, JobError, type Job } from '../lib/workers/client.ts';
 import { ModelConsent } from './ModelConsent.tsx';
+import { ListenPanel } from './transcribe/ListenPanel.tsx';
 import { useSttWorker } from './useSttWorker.ts';
 import { useDevice, useModel } from './useModel.ts';
 import './islands.css';
@@ -65,8 +66,7 @@ export default function TranscribeApp() {
   const [mic, setMic] = useState<Mic>({ kind: 'idle' });
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [segments, setSegments] = useState<Segment[]>([]);
-  const [withTimestamps, setWithTimestamps] = useState(true);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'plain' | 'times' | null>(null);
   const [notice, setNotice] = useState('');
   // Playback linked to the transcript: click a time to jump there; the line being heard is highlighted.
   const mediaRef = useRef<HTMLAudioElement>(null);
@@ -244,11 +244,11 @@ export default function TranscribeApp() {
   // ---------------------------------------------------------------- results
   const baseName = (source?.name ?? 'transcript').replace(/\.[^.]+$/, '') || 'transcript';
   const edit = (i: number, text: string) => setSegments((s) => s.map((x, k) => (k === i ? { ...x, text } : x)));
-  async function copyText() {
+  async function copyText(withTimes: boolean) {
     try {
-      await navigator.clipboard.writeText(toText(segments, withTimestamps));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(toText(segments, withTimes));
+      setCopied(withTimes ? 'times' : 'plain');
+      setTimeout(() => setCopied(null), 1800);
     } catch {
       /* clipboard blocked: the text is still selectable on the page */
     }
@@ -435,15 +435,16 @@ export default function TranscribeApp() {
       {segments.length > 0 && (
         <section class="transcript card" aria-label="Transcript">
           <div class="transcript__bar">
-            <label class="check">
-              <input type="checkbox" checked={withTimestamps} onChange={(e) => setWithTimestamps((e.currentTarget as HTMLInputElement).checked)} />
-              Timestamps when copying
-            </label>
             <div class="transcript__actions">
-              <button type="button" class="btn btn--small" onClick={() => void copyText()}>
-                {copied ? 'Copied' : 'Copy text'}
+              <button type="button" class="btn btn--small btn--primary" onClick={() => void copyText(false)}>
+                {copied === 'plain' ? 'Copied' : 'Copy all text'}
               </button>
-              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.txt`, toText(segments, withTimestamps), 'text/plain')}>
+              <button type="button" class="btn btn--small" onClick={() => void copyText(true)}>
+                {copied === 'times' ? 'Copied' : 'Copy with timestamps'}
+              </button>
+            </div>
+            <div class="transcript__actions" role="group" aria-label="Download">
+              <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.txt`, toText(segments, false), 'text/plain')}>
                 TXT
               </button>
               <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.srt`, toSrt(segments), 'application/x-subrip')}>
@@ -466,6 +467,19 @@ export default function TranscribeApp() {
               aria-label="Play the audio alongside the transcript"
               onTimeUpdate={onTime}
               onSeeked={onTime}
+            />
+          )}
+          {(phase.kind === 'done' || phase.kind === 'stopped') && (
+            <ListenPanel
+              segments={segments}
+              language={language}
+              translate={translate}
+              onOpen={() => {
+                // The original recording stays the default; stop it while a voice reads the text.
+                mediaRef.current?.pause();
+                // Free the transcription model's memory before the voice model loads.
+                setWantsModel(false);
+              }}
             />
           )}
           <ol class="transcript__list">
