@@ -59,3 +59,8 @@
 .listen__panel { display: grid; gap: var(--sp-3); }
 .listen__now { margin: 0; padding: var(--sp-3); border-radius: var(--radius); background: var(--c-surface-2); min-height: 3.2rem; overflow-wrap: anywhere; }
 .listen__start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+
+/* Find in transcript */
+.transcript__find { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block: var(--sp-3); }
+.transcript__find input { flex: 1 1 14rem; min-width: 0; }
+.segment--match { box-shadow: inset 3px 0 0 var(--c-accent, #8b7cf6); }

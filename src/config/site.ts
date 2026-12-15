@@ -1,10 +1,9 @@
 /**
  * Single source of truth for the site's name and address.
- * The brief used {{SITE_NAME}} / {{DOMAIN}} placeholders; change these two
- * values (and `site` in astro.config.ts) once the real name is chosen.
+ * The live address. Change DOMAIN here if the site moves to a custom domain.
  */
 export const SITE_NAME = 'VoiceKit';
-export const DOMAIN = 'voicekit.example';
+export const DOMAIN = 'getvoicekit.vercel.app';
 export const SITE_URL = `https://${DOMAIN}`;
 
 export const TAGLINE = 'Free, private voice tools that run entirely in your browser.';

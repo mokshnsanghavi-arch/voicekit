@@ -1,0 +1,19 @@
+{
+  "name": "VoiceKit: private voice tools",
+  "short_name": "VoiceKit",
+  "description": "Read aloud, transcribe and summarise in your browser. Nothing is uploaded.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e1016",
+  "theme_color": "#0e1016",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Read Aloud", "url": "/read-aloud/" },
+    { "name": "Transcribe", "url": "/transcribe/" },
+    { "name": "Summarise", "url": "/summarise/" }
+  ]
+}

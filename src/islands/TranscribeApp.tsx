@@ -6,6 +6,7 @@ import { MAX_AUDIO_MINUTES, MAX_RECORDING_SECONDS, memoryLimitMB, messages } fro
 import { startMemoryWatchdog } from '../lib/guard/memory.ts';
 import { decodeToMono16k, DecodeError } from '../lib/stt/decode.ts';
 import { clock, normalizeSegments, toJson, toSrt, toText, toVtt } from '../lib/stt/format.ts';
+import { toDocx } from '../lib/stt/docx.ts';
 import { describeMicError, MicError, startRecording, type Recording } from '../lib/stt/recorder.ts';
 import type { Segment } from '../lib/stt/spec.ts';
 import { createWakeLock } from '../lib/wake-lock.ts';
@@ -42,8 +43,8 @@ type Phase =
 
 const busy = (p: Phase) => p.kind === 'decoding' || p.kind === 'working' || p.kind === 'stopping';
 
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name: string, text: string | Blob, type: string) {
+  const url = URL.createObjectURL(typeof text === 'string' ? new Blob([text], { type }) : text);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -66,6 +67,9 @@ export default function TranscribeApp() {
   const [mic, setMic] = useState<Mic>({ kind: 'idle' });
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [segments, setSegments] = useState<Segment[]>([]);
+  const [query, setQuery] = useState('');
+  const [hit, setHit] = useState(0);
+  const workStart = useRef(0);
   const [copied, setCopied] = useState<'plain' | 'times' | null>(null);
   const [notice, setNotice] = useState('');
   // Playback linked to the transcript: click a time to jump there; the line being heard is highlighted.
@@ -202,6 +206,7 @@ export default function TranscribeApp() {
       });
       controller.signal.throwIfAborted();
       if (seconds < 0.3) throw new DecodeError('That recording is too short.', 'Record or choose at least a second of speech.');
+      workStart.current = performance.now();
       setPhase({ kind: 'working', done: 0, total: seconds });
       const j = stt.client.run(
         { pcm, language: language === 'auto' ? null : language, translate },
@@ -270,6 +275,46 @@ export default function TranscribeApp() {
       else break;
     }
     if (i !== active) setActive(i);
+  }
+
+  // Time left, from how fast this device has been going so far.
+  let eta = '';
+  if (phase.kind === 'working' && phase.done > 0) {
+    const elapsed = (performance.now() - workStart.current) / 1000;
+    if (elapsed > 4) {
+      const left = Math.max(0, (elapsed * (phase.total - phase.done)) / phase.done);
+      eta = left < 60 ? ' Under a minute left.' : ` About ${Math.round(left / 60)} min left.`;
+    }
+  }
+
+  // Find in the transcript.
+  const q = query.trim().toLowerCase();
+  const hits = q ? segments.flatMap((s, i) => (s.text.toLowerCase().includes(q) ? [i] : [])) : [];
+  function goToHit(n: number) {
+    if (hits.length === 0) return;
+    const k = ((n % hits.length) + hits.length) % hits.length;
+    setHit(k);
+    const i = hits[k]!;
+    const el = document.querySelectorAll<HTMLTextAreaElement>('.segment__text')[i];
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const at = el.value.toLowerCase().indexOf(q);
+    el.focus({ preventScroll: true });
+    if (at >= 0) el.setSelectionRange(at, at + q.length);
+  }
+
+  async function saveWord(withTimes: boolean) {
+    const blob = await toDocx(segments, source?.name ?? 'Transcript', withTimes);
+    download(`${baseName}${withTimes ? ' (timestamps)' : ''}.docx`, blob, blob.type);
+  }
+
+  function summariseIt() {
+    try {
+      sessionStorage.setItem('vk.handoff', JSON.stringify({ text: toText(segments, false), title: source?.name ?? 'Transcript' }));
+    } catch {
+      return;
+    }
+    location.href = '/summarise/';
   }
 
   const pct = phase.kind === 'working' ? Math.min(100, Math.round((phase.done / Math.max(1, phase.total)) * 100)) : 0;
@@ -415,7 +460,7 @@ export default function TranscribeApp() {
         {phase.kind === 'working' && (
           <div class="progress">
             <p class="small">
-              Transcribing… {clock(phase.done)} of {clock(phase.total)} ({pct}%). Text appears below as it is ready.
+              Transcribing… {clock(phase.done)} of {clock(phase.total)} ({pct}%). Text appears below as it is ready.{eta}
             </p>
             <progress max={phase.total} value={phase.done} aria-label="Transcribing" />
           </div>
@@ -443,7 +488,18 @@ export default function TranscribeApp() {
                 {copied === 'times' ? 'Copied' : 'Copy with timestamps'}
               </button>
             </div>
+            <div class="transcript__actions">
+              <button type="button" class="btn btn--small" onClick={summariseIt}>
+                Summarise this transcript
+              </button>
+            </div>
             <div class="transcript__actions" role="group" aria-label="Download">
+              <button type="button" class="btn btn--small" onClick={() => void saveWord(false)}>
+                Word
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => void saveWord(true)}>
+                Word with times
+              </button>
               <button type="button" class="btn btn--small" onClick={() => download(`${baseName}.txt`, toText(segments, false), 'text/plain')}>
                 TXT
               </button>
@@ -482,9 +538,43 @@ export default function TranscribeApp() {
               }}
             />
           )}
+          <div class="transcript__find" role="search">
+            <label class="visually-hidden" for="tr-find">
+              Find in transcript
+            </label>
+            <input
+              id="tr-find"
+              type="search"
+              placeholder="Find in transcript"
+              value={query}
+              onInput={(e) => {
+                setQuery((e.currentTarget as HTMLInputElement).value);
+                setHit(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  goToHit(e.shiftKey ? hit - 1 : hit + 1);
+                }
+              }}
+            />
+            {q && (
+              <>
+                <span class="small muted" aria-live="polite">
+                  {hits.length === 0 ? 'No matches' : `${Math.min(hit + 1, hits.length)} of ${hits.length}`}
+                </span>
+                <button type="button" class="btn btn--small" onClick={() => goToHit(hit - 1)} disabled={hits.length === 0} aria-label="Previous match">
+                  ↑
+                </button>
+                <button type="button" class="btn btn--small" onClick={() => goToHit(hit + 1)} disabled={hits.length === 0} aria-label="Next match">
+                  ↓
+                </button>
+              </>
+            )}
+          </div>
           <ol class="transcript__list">
             {segments.map((s, i) => (
-              <li key={`${i}-${s.start}`} class={`segment${i === active ? ' segment--active' : ''}`} aria-current={i === active ? 'true' : undefined}>
+              <li key={`${i}-${s.start}`} class={`segment${i === active ? ' segment--active' : ''}${q && hits.includes(i) ? ' segment--match' : ''}`} aria-current={i === active ? 'true' : undefined}>
                 <button type="button" class="segment__time" onClick={() => playFrom(s.start)} aria-label={`Play from ${clock(s.start)}`} disabled={!previewUrl}>
                   {clock(s.start)}
                 </button>

@@ -1,10 +1,33 @@
 # VoiceKit
 
-Free, private voice tools that run entirely in the browser: **Read Aloud** (text to speech with Kokoro) and **Transcribe** (speech to text with Whisper). No accounts, no uploads, no servers, no analytics. Models download once into the browser and the site then works offline.
+**Live: [getvoicekit.vercel.app](https://getvoicekit.vercel.app)**
 
-> The name and domain are placeholders. Change them in `src/config/site.ts`, then run `python3 scripts/make-og.py "NewName"` to redraw the social images.
+![VoiceKit](public/og/default.png)
 
-**Status: Milestone 3 (Transcribe) done.** Read Aloud and Transcribe both work. Offline/PWA and polish are Milestone 4.
+Free, private voice tools that run entirely in your browser. Nothing you type, open or record is uploaded.
+
+- **Read Aloud**: paste text or open a PDF, EPUB or Word file and listen in a natural voice (Kokoro, 82M parameters). Save the audio as MP3 or WAV.
+- **Transcribe**: turn recordings, voice notes and videos into editable text with timestamps (Whisper Tiny). Search the transcript, copy it with or without times, export TXT, SRT, VTT, JSON or Word, summarise it, or have it read aloud.
+- **Summarise**: the key points of an article or transcript, instantly, with no model download.
+
+Models download once from Hugging Face and stay in the browser. The site installs as an app and opens offline after the first visit.
+
+## Why we built it
+
+Inspired by jellykit.site, we wanted voice tools that are genuinely private and free: no accounts, no servers, no per-minute fees. The hard parts were keeping it fast on an ordinary laptop (small models on the processor, not big ones that could crash a machine) and making "Save audio" quick (it reuses the sentences you already listened to and prepares the rest in the background while charging).
+
+Built by Moksh Sanghavi and Bhavya Sanghavi, with help from Claude.
+
+## How it works
+
+| Piece | Role |
+|---|---|
+| Astro + Preact + TypeScript | Static pages with small interactive parts |
+| Kokoro, Whisper Tiny, Silero VAD | The AI models, run with ONNX Runtime (WebAssembly) in Web Workers |
+| Cache Storage, IndexedDB | Models, reading positions and transcripts, kept on the device |
+| Service worker + web app manifest | Offline use and "Install app" |
+| Strict CSP, COOP/COEP headers | Security, and the cross-origin isolation the models need |
+| GitHub + Vercel | Every push to `main` deploys the live site |
 
 ## Run it locally
 

@@ -51,6 +51,30 @@ export default function SummariseApp() {
     setResult(s);
   }
 
+  // Text handed over from the Transcribe tab ("Summarise this transcript").
+  const [handoff, setHandoff] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('vk.handoff');
+      if (!raw) return;
+      sessionStorage.removeItem('vk.handoff');
+      const h = JSON.parse(raw) as { text?: string; title?: string };
+      if (typeof h.text === 'string' && h.text.trim()) {
+        setText(h.text);
+        setTitle(typeof h.title === 'string' ? h.title : '');
+        setHandoff(true);
+      }
+    } catch {
+      /* nothing handed over */
+    }
+  }, []);
+  useEffect(() => {
+    if (handoff && text) {
+      setHandoff(false);
+      run();
+    }
+  }, [handoff, text]);
+
   // Changing the length re-summarises straight away once there is a result.
   useEffect(() => {
     if (result) run(length);
