@@ -39,7 +39,7 @@ export class PauseSplitter {
   private readonly o: Required<PieceOptions>;
 
   constructor(options: PieceOptions = {}) {
-    this.o = { minSeconds: 1, pauseSeconds: 0.6, maxSeconds: 12, quietRms: 0.012, ...options };
+    this.o = { minSeconds: 1, pauseSeconds: 0.3, maxSeconds: 6, quietRms: 0.012, ...options };
   }
 
   push(samples: Float32Array): LivePiece[] {
@@ -72,7 +72,7 @@ export class PauseSplitter {
       } else if (this.quietRun >= this.o.pauseSeconds && seconds - this.quietRun >= this.o.minSeconds) {
         out.push(this.cut(this.len));
       } else if (seconds >= this.o.maxSeconds) {
-        const from = Math.round(SAMPLE_RATE * (this.o.maxSeconds - 3));
+        const from = Math.round(SAMPLE_RATE * (this.o.maxSeconds - 2));
         out.push(this.cut(quietestPoint(this.buf.subarray(0, this.len), from, this.len)));
       }
     }

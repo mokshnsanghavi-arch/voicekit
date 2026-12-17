@@ -27,7 +27,7 @@ describe('PauseSplitter', () => {
     expect(pieces).toHaveLength(2);
     expect(pieces[0]!.startSec).toBeGreaterThan(2);
     expect(pieces[0]!.startSec).toBeLessThan(3.05);
-    expect(pieces[1]!.startSec).toBeGreaterThan(5.4);
+    expect(pieces[1]!.startSec).toBeGreaterThan(5.2);
     expect(pieces[1]!.startSec).toBeLessThan(6.05);
     expect(pieces[0]!.pcm.length / SR).toBeLessThan(3.5);
   });
@@ -38,11 +38,11 @@ describe('PauseSplitter', () => {
     expect(sp.flush()).toBeNull();
   });
 
-  it('cuts long unbroken speech into pieces of at most 12 s', () => {
+  it('cuts long unbroken speech into pieces of at most 6 s', () => {
     const sp = new PauseSplitter();
     const pieces = feed(sp, speech(40));
     expect(pieces.length).toBeGreaterThanOrEqual(3);
-    for (const p of pieces) expect(p.pcm.length / SR).toBeLessThanOrEqual(12.01);
+    for (const p of pieces) expect(p.pcm.length / SR).toBeLessThanOrEqual(6.01);
     const last = sp.flush();
     expect(last).not.toBeNull();
     const total = pieces.reduce((n, p) => n + p.pcm.length, 0) + last!.pcm.length;
