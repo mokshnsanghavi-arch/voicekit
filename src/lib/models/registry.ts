@@ -90,18 +90,24 @@ function whisperConfigs(sizes: { config: number; generation: number; tokenizerCo
 }
 
 interface WhisperOnnxSizes {
-  encoder_quantized: number;
+  encoder: number;
   decoder_merged_quantized: number;
 }
 
-/** CPU only, 8-bit weights: small, predictable memory use, and no GPU involved. */
+/**
+ * CPU only, no GPU involved. The encoder runs at full precision: Whisper's 8-bit
+ * encoder turns clear speech into invented sentences (measured on the live site:
+ * an 18 s clip came back as one made-up line with q8, correct with fp32, and fp32
+ * was faster too). The decoder stays 8-bit, which keeps the download small and
+ * barely changes the text.
+ */
 function whisperVariants(configs: ModelFile[], s: WhisperOnnxSizes): ModelVariant[] {
   return [
     {
       id: 'wasm',
       device: 'wasm',
-      dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' },
-      files: [...configs, tf('onnx/encoder_model_quantized.onnx', s.encoder_quantized), tf('onnx/decoder_model_merged_quantized.onnx', s.decoder_merged_quantized)],
+      dtype: { encoder_model: 'fp32', decoder_model_merged: 'q8' },
+      files: [...configs, tf('onnx/encoder_model.onnx', s.encoder), tf('onnx/decoder_model_merged_quantized.onnx', s.decoder_merged_quantized)],
     },
   ];
 }
@@ -116,7 +122,7 @@ const whisperTiny: ModelEntry = {
   license: WHISPER_LICENSE,
   languages: ['multilingual'],
   variants: whisperVariants(whisperConfigs({ config: 2243, generation: 3772, tokenizerConfig: 282_683 }), {
-    encoder_quantized: 10_097_109,
+    encoder: 32_894_434,
     decoder_merged_quantized: 30_730_264,
   }),
 };

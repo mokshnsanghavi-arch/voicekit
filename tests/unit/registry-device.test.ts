@@ -63,7 +63,7 @@ describe('registry', () => {
 
   it('keeps known download sizes (guards against accidental edits)', () => {
     expect(variantBytes(getModel('kokoro-82m').variants.find((v) => v.id === 'wasm')!)).toBe(3654 + 92_361_116 + 522_240);
-    expect(variantBytes(getModel('whisper-tiny').variants.find((v) => v.id === 'wasm')!)).toBe(2_769_503 + 10_097_109 + 30_730_264);
+    expect(variantBytes(getModel('whisper-tiny').variants.find((v) => v.id === 'wasm')!)).toBe(2_769_503 + 32_894_434 + 30_730_264);
   });
 });
 

@@ -163,7 +163,7 @@ describe('model manager', () => {
     const v = getVariant(m, 'wasm');
     const enc = v.files.find((f) => f.path.startsWith('onnx/encoder'));
     expect(enc && mm.fileUrl(m, enc)).toBe(
-      'https://huggingface.co/onnx-community/whisper-tiny_timestamped/resolve/main/onnx/encoder_model_quantized.onnx',
+      'https://huggingface.co/onnx-community/whisper-tiny_timestamped/resolve/main/onnx/encoder_model.onnx',
     );
   });
 });

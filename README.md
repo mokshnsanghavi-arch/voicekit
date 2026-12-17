@@ -154,7 +154,7 @@ tests/e2e/         Playwright
 
 ## Safety limits (keeping the computer healthy)
 
-VoiceKit uses only tiny models (Whisper Tiny ~43 MB, Kokoro q8 ~92 MB), always on the processor, never the GPU. On top of that, `src/lib/guard/` enforces:
+VoiceKit uses only tiny models (Whisper Tiny ~64 MB, Kokoro q8 ~92 MB), always on the processor, never the GPU. On top of that, `src/lib/guard/` enforces:
 
 - **Memory watchdog**: while a job runs, the page's memory use is checked every 3 s. Over the limit (600 to 1500 MB depending on the device, 1200 MB if unknown) the job stops, the model worker is shut down, and a plain-language message explains why.
 - **Transcribe**: media over 30 minutes is refused with advice to split it; recordings stop themselves at 20 minutes; the no-streaming fallback decoder only accepts files up to 100 MB; a short pause between audio chunks keeps the processor from pinning.
