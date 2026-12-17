@@ -7,6 +7,9 @@ import { startMemoryWatchdog } from '../lib/guard/memory.ts';
 import { decodeToMono16k, DecodeError } from '../lib/stt/decode.ts';
 import { clock, normalizeSegments, toJson, toSrt, toText, toVtt } from '../lib/stt/format.ts';
 import { toDocx } from '../lib/stt/docx.ts';
+import { sendTo } from '../lib/handoff.ts';
+import { PauseSplitter, startLiveCapture, type LiveCapture, type LivePiece } from '../lib/stt/live.ts';
+import { toInt16, wavBlob } from '../lib/tts/wav.ts';
 import { describeMicError, MicError, startRecording, type Recording } from '../lib/stt/recorder.ts';
 import type { Segment } from '../lib/stt/spec.ts';
 import { createWakeLock } from '../lib/wake-lock.ts';
@@ -164,6 +167,121 @@ export default function TranscribeApp() {
     }
   }
 
+  // ---------------------------------------------------------------- live transcription
+  // The microphone is cut into pieces at pauses; each piece is transcribed while the person keeps talking.
+  const [live, setLive] = useState<{ on: boolean; seconds: number; level: number; behind: number } | null>(null);
+  const liveCap = useRef<LiveCapture | null>(null);
+  const liveQueue = useRef<LivePiece[]>([]);
+  const liveBusy = useRef(false);
+  const liveOn = useRef(false);
+  const liveAudio = useRef<Int16Array[]>([]);
+  const liveSamples = useRef(0);
+  const sttRef = useRef(stt);
+  sttRef.current = stt;
+  const langRef = useRef({ language, translate });
+  langRef.current = { language, translate };
+
+  const queuedSeconds = () => liveQueue.current.reduce((n, p) => n + p.pcm.length / 16_000, 0);
+
+  function finishLive() {
+    const total = liveSamples.current;
+    setLive(null);
+    if (total > 0) {
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setSource({ blob: wavBlob(liveAudio.current, 16_000), name: `Live ${stamp}.wav`, recorded: true });
+    }
+    liveAudio.current = [];
+    liveSamples.current = 0;
+    setPhase({ kind: 'done' });
+  }
+
+  async function drainLive() {
+    const client = sttRef.current;
+    if (liveBusy.current || client.kind !== 'ready') return;
+    const piece = liveQueue.current.shift();
+    if (!piece) {
+      if (!liveOn.current) finishLive();
+      return;
+    }
+    liveBusy.current = true;
+    setLive((l) => (l ? { ...l, behind: queuedSeconds() } : l));
+    try {
+      const { language: lang, translate: tr } = langRef.current;
+      const pcm = piece.pcm;
+      const res = await client.client.run({ pcm, language: lang === 'auto' ? null : lang, translate: tr }, {}, [pcm.buffer]).promise;
+      const shifted = res.segments.map((x) => ({ ...x, start: x.start + piece.startSec, end: x.end + piece.startSec }));
+      if (shifted.length) setSegments((all) => normalizeSegments([...all, ...shifted]));
+    } catch (err) {
+      if (!(err instanceof JobCancelled)) setNotice('A part of the live transcript could not be transcribed and was skipped.');
+    } finally {
+      liveBusy.current = false;
+      setLive((l) => (l ? { ...l, behind: queuedSeconds() } : l));
+      void drainLive();
+    }
+  }
+
+  // Pieces waiting for the model start as soon as it is ready.
+  useEffect(() => {
+    if (stt.kind === 'ready') void drainLive();
+  }, [stt.kind]);
+
+  async function startLive() {
+    if (live || working || mic.kind !== 'idle') return;
+    setSegments([]);
+    setNotice('');
+    setSource(null);
+    setPhase({ kind: 'idle' });
+    setWantsModel(true);
+    const splitter = new PauseSplitter();
+    liveQueue.current = [];
+    liveAudio.current = [];
+    liveSamples.current = 0;
+    const began = Date.now();
+    setLive({ on: true, seconds: 0, level: 0, behind: 0 });
+    try {
+      liveCap.current = await startLiveCapture(
+        (pcm) => {
+          liveAudio.current.push(toInt16(pcm, 16_000, 0));
+          liveSamples.current += pcm.length;
+          const pieces = splitter.push(pcm);
+          if (pieces.length) {
+            liveQueue.current.push(...pieces);
+            void drainLive();
+          }
+        },
+        (level) => setLive((l) => (l ? { ...l, level, seconds: Math.floor((Date.now() - began) / 1000) } : l)),
+      );
+      liveOn.current = true;
+      liveSplitter.current = splitter;
+    } catch (err) {
+      setLive(null);
+      const e = describeMicError(err);
+      setMic({ kind: 'error', message: e.message, hint: e.hint });
+    }
+  }
+  const liveSplitter = useRef<PauseSplitter | null>(null);
+
+  function stopLive() {
+    liveCap.current?.stop();
+    liveCap.current = null;
+    liveOn.current = false;
+    const last = liveSplitter.current?.flush();
+    liveSplitter.current = null;
+    if (last) liveQueue.current.push(last);
+    setLive((l) => (l ? { ...l, on: false, level: 0, behind: queuedSeconds() } : l));
+    void drainLive();
+  }
+
+  // Live listening stops by itself at the recording cap.
+  useEffect(() => {
+    if (live?.on && live.seconds >= MAX_RECORDING_SECONDS) {
+      stopLive();
+      setNotice(messages.recordingCap);
+    }
+  }, [live?.seconds]);
+
+  useEffect(() => () => liveCap.current?.stop(), []);
+
   // ---------------------------------------------------------------- transcription
   function requestTranscribe() {
     if (!source || !model || working) return;
@@ -309,12 +427,7 @@ export default function TranscribeApp() {
   }
 
   function summariseIt() {
-    try {
-      sessionStorage.setItem('vk.handoff', JSON.stringify({ text: toText(segments, false), title: source?.name ?? 'Transcript' }));
-    } catch {
-      return;
-    }
-    location.href = '/summarise/';
+    sendTo('summarise', toText(segments, false), source?.name ?? 'Transcript');
   }
 
   const pct = phase.kind === 'working' ? Math.min(100, Math.round((phase.done / Math.max(1, phase.total)) * 100)) : 0;
@@ -354,10 +467,18 @@ export default function TranscribeApp() {
         <button
           type="button"
           class={`btn btn--large${mic.kind === 'recording' ? ' btn--recording' : ''}`}
-          disabled={working || mic.kind === 'starting'}
+          disabled={working || mic.kind === 'starting' || live !== null}
           onClick={() => void toggleRecording()}
         >
           {mic.kind === 'recording' ? 'Stop recording' : mic.kind === 'starting' ? 'Waiting for the microphone…' : 'Record from microphone'}
+        </button>
+        <button
+          type="button"
+          class={`btn btn--large${live?.on ? ' btn--recording' : ''}`}
+          disabled={working || mic.kind !== 'idle' || (live !== null && !live.on)}
+          onClick={() => (live?.on ? stopLive() : void startLive())}
+        >
+          {live?.on ? 'Stop live' : live ? 'Finishing…' : 'Live transcribe'}
         </button>
         {mic.kind === 'recording' && (
           <div class="mic" role="status" aria-label="Recording">
@@ -369,6 +490,28 @@ export default function TranscribeApp() {
           </div>
         )}
       </div>
+      {live && (
+        <div class="live" role="status" aria-live="polite">
+          {live.on && (
+            <div class="mic" aria-label="Listening">
+              <span class="mic__dot" aria-hidden="true" />
+              <span class="mic__time">{clock(live.seconds)}</span>
+              <span class="mic__meter" aria-hidden="true">
+                <span class="mic__level" style={{ width: `${Math.round(live.level * 100)}%` }} />
+              </span>
+            </div>
+          )}
+          <p class="small muted">
+            {stt.kind !== 'ready'
+              ? 'Listening. Your words will appear here as soon as the speech model is ready.'
+              : !live.on
+                ? 'Finishing the last words…'
+                : live.behind > 6
+                  ? `Catching up: about ${Math.round(live.behind)} s behind. Your device is slower than your speech; nothing is lost.`
+                  : 'Listening. Text appears a moment after each pause.'}
+          </p>
+        </div>
+      )}
       {mic.kind === 'error' && (
         <p class="tool__error" role="alert">
           <strong>{mic.message}</strong> {mic.hint}
@@ -421,7 +564,7 @@ export default function TranscribeApp() {
           <button
             type="button"
             class="btn btn--primary btn--large"
-            disabled={!source || !model || mic.kind === 'recording' || (wantsModel && stt.kind === 'loading')}
+            disabled={!source || !model || mic.kind === 'recording' || live !== null || (wantsModel && stt.kind === 'loading')}
             onClick={requestTranscribe}
           >
             Transcribe
@@ -491,6 +634,9 @@ export default function TranscribeApp() {
             <div class="transcript__actions">
               <button type="button" class="btn btn--small" onClick={summariseIt}>
                 Summarise this transcript
+              </button>
+              <button type="button" class="btn btn--small" onClick={() => sendTo('read-aloud', toText(segments, false), source?.name ?? 'Transcript')} disabled={live !== null}>
+                Open in Read Aloud
               </button>
             </div>
             <div class="transcript__actions" role="group" aria-label="Download">

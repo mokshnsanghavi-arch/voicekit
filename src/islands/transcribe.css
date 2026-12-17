@@ -64,3 +64,6 @@
 .transcript__find { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block: var(--sp-3); }
 .transcript__find input { flex: 1 1 14rem; min-width: 0; }
 .segment--match { box-shadow: inset 3px 0 0 var(--c-accent, #8b7cf6); }
+
+/* Live transcription */
+.live { display: grid; gap: var(--sp-2); margin-block: var(--sp-3); }

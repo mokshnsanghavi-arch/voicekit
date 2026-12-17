@@ -36,3 +36,15 @@ test('a transcript handed over from Transcribe is summarised straight away', asy
   await expect(page.getByRole('region', { name: 'Summary' })).toContainText(/solar/i);
   expect(await page.evaluate(() => sessionStorage.getItem('vk.handoff'))).toBeNull();
 });
+
+test('Summarise sends its summary to Read Aloud, ready to play', async ({ page }) => {
+  await page.goto('/summarise/');
+  await hydrated(page);
+  await page.getByRole('textbox', { name: 'Text to summarise' }).fill(ARTICLE);
+  await page.getByRole('button', { name: 'Summarise' }).click();
+  await page.getByRole('region', { name: 'Summary' }).getByRole('button', { name: 'Read aloud' }).click();
+  await page.waitForURL('**/read-aloud/');
+  await hydrated(page);
+  await expect(page.getByRole('textbox', { name: 'Text to read aloud' })).toHaveValue(/solar/i);
+  await expect(page.getByText(/is ready\. Press Listen/)).toBeVisible();
+});

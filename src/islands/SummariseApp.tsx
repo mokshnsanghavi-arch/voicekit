@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { stripLinks } from '../lib/text/links.ts';
+import { sendTo, takeFrom } from '../lib/handoff.ts';
 import { clampText, messages } from '../lib/guard/limits.ts';
 import { ACCEPTED_FILES, readFile, UnsupportedFileError } from '../lib/readers/index.ts';
 import { countWords, summarise, summaryAsText, type Summary, type SummaryLength } from '../lib/summarise/extractive.ts';
@@ -55,18 +56,11 @@ export default function SummariseApp() {
   // Text handed over from the Transcribe tab ("Summarise this transcript").
   const [handoff, setHandoff] = useState(false);
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('vk.handoff');
-      if (!raw) return;
-      sessionStorage.removeItem('vk.handoff');
-      const h = JSON.parse(raw) as { text?: string; title?: string };
-      if (typeof h.text === 'string' && h.text.trim()) {
-        setText(h.text);
-        setTitle(typeof h.title === 'string' ? h.title : '');
-        setHandoff(true);
-      }
-    } catch {
-      /* nothing handed over */
+    const h = takeFrom('summarise');
+    if (h) {
+      setText(h.text);
+      setTitle(h.title);
+      setHandoff(true);
     }
   }, []);
   useEffect(() => {
@@ -209,6 +203,9 @@ export default function SummariseApp() {
               </button>
               <button type="button" class="btn btn--small" onClick={() => download(`${title || 'summary'} - summary.txt`, output)}>
                 TXT
+              </button>
+              <button type="button" class="btn btn--small btn--primary" onClick={() => sendTo('read-aloud', summaryAsText(result, false), `${title || 'Summary'} (summary)`)}>
+                Read aloud
               </button>
             </div>
           </div>

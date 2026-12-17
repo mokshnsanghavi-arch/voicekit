@@ -19,6 +19,7 @@ import { ExportPanel } from './read-aloud/ExportPanel.tsx';
 import { Reader } from './read-aloud/Reader.tsx';
 import { useTtsWorker } from './read-aloud/useTtsWorker.ts';
 import { VoicePanel } from './read-aloud/VoicePanel.tsx';
+import { takeFrom } from '../lib/handoff.ts';
 import { useDevice, useModel } from './useModel.ts';
 import './islands.css';
 import './composer.css';
@@ -40,6 +41,15 @@ export default function ReadAloudApp() {
     typeof document === 'undefined' ? '' : ((document.getElementById('ra-text') as HTMLTextAreaElement | null)?.value ?? ''),
   );
   const [source, setSource] = useState<Source | null>(null);
+  // Text sent from Transcribe or Summarise ("Read aloud").
+  const [handedFrom, setHandedFrom] = useState('');
+  useEffect(() => {
+    const h = takeFrom('read-aloud');
+    if (h) {
+      setText(h.text);
+      setHandedFrom(h.title || 'another tool');
+    }
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [inputError, setInputError] = useState('');
   const [limitNotice, setLimitNotice] = useState('');
@@ -477,6 +487,11 @@ export default function ReadAloudApp() {
               >
                 Clear
               </button>
+            </p>
+          )}
+          {handedFrom && !source && (
+            <p class="small source-note" role="status">
+              Text from <strong>{handedFrom}</strong> is ready. Press Listen to hear it.
             </p>
           )}
           <div class="tool__bar">
