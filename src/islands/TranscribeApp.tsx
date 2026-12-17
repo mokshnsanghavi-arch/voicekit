@@ -183,16 +183,51 @@ export default function TranscribeApp() {
 
   const queuedSeconds = () => liveQueue.current.reduce((n, p) => n + p.pcm.length / 16_000, 0);
 
+  const [polishing, setPolishing] = useState(false);
+
   function finishLive() {
     const total = liveSamples.current;
+    const chunks = liveAudio.current;
     setLive(null);
-    if (total > 0) {
-      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setSource({ blob: wavBlob(liveAudio.current, 16_000), name: `Live ${stamp}.wav`, recorded: true });
-    }
     liveAudio.current = [];
     liveSamples.current = 0;
-    setPhase({ kind: 'done' });
+    if (total === 0) return setPhase({ kind: 'done' });
+    const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSource({ blob: wavBlob(chunks, 16_000), name: `Live ${stamp}.wav`, recorded: true });
+    // Second pass: the whole recording at once gives Whisper more context than the short live pieces.
+    const pcm = new Float32Array(total);
+    let o = 0;
+    for (const c of chunks) {
+      for (let i = 0; i < c.length; i++) pcm[o + i] = (c[i] ?? 0) / 32768;
+      o += c.length;
+    }
+    void polishLive(pcm);
+  }
+
+  async function polishLive(pcm: Float32Array) {
+    const client = sttRef.current;
+    if (client.kind !== 'ready') return setPhase({ kind: 'done' });
+    const seconds = pcm.length / 16_000;
+    setPolishing(true);
+    workStart.current = performance.now();
+    setPhase({ kind: 'working', done: 0, total: seconds });
+    try {
+      const { language: lang, translate: tr } = langRef.current;
+      const j = client.client.run(
+        { pcm, language: lang === 'auto' ? null : lang, translate: tr },
+        { onProgress: (p) => p.stage === 'transcribing' && setPhase({ kind: 'working', done: p.done ?? 0, total: p.total ?? seconds }) },
+        [pcm.buffer],
+      );
+      job.current = j as Job<unknown>;
+      const res = await j.promise;
+      if (res.segments.length) setSegments(normalizeSegments(res.segments));
+    } catch {
+      // Stopped or failed: the live draft stays as it is.
+    } finally {
+      job.current = null;
+      setPolishing(false);
+      setPhase({ kind: 'done' });
+    }
   }
 
   async function drainLive() {
@@ -603,7 +638,10 @@ export default function TranscribeApp() {
         {phase.kind === 'working' && (
           <div class="progress">
             <p class="small">
-              Transcribing… {clock(phase.done)} of {clock(phase.total)} ({pct}%). Text appears below as it is ready.{eta}
+              {polishing
+                ? `Improving the live transcript using the whole recording… ${pct}%. The draft below will be replaced when it is done.`
+                : `Transcribing… ${clock(phase.done)} of ${clock(phase.total)} (${pct}%). Text appears below as it is ready.`}
+              {eta}
             </p>
             <progress max={phase.total} value={phase.done} aria-label="Transcribing" />
           </div>
