@@ -1,3 +1,4 @@
+import { protectLinks } from './links.ts';
 /**
  * Turn cleaned text into the unit the player works with: a list of short
  * segments (sentences, or parts of long sentences), grouped into paragraphs
@@ -72,7 +73,9 @@ function segmenter(lang: DocLanguage): Intl.Segmenter {
 
 /** Split a paragraph into sentences with Intl.Segmenter, then repair breaks after abbreviations and initials. */
 export function splitSentences(text: string, lang: DocLanguage = 'en'): string[] {
-  const raw = [...segmenter(lang).segment(text)].map((s) => s.segment);
+  // "?" and "." inside a web address don't end a sentence.
+  const links = protectLinks(text);
+  const raw = [...segmenter(lang).segment(links.text)].map((s) => links.restore(s.segment));
   const out: string[] = [];
   for (const piece of raw) {
     const prev = out.at(-1);
@@ -82,7 +85,14 @@ export function splitSentences(text: string, lang: DocLanguage = 'en'): string[]
       out.push(piece);
     }
   }
-  return out.map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
+  // A list number on its own ("1.") belongs to the item after it.
+  const merged: string[] = [];
+  for (const piece of out.map((s) => s.trim())) {
+    const prev = merged.at(-1);
+    if (prev !== undefined && /^\d{1,3}[.)]$/.test(prev)) merged[merged.length - 1] = `${prev} ${piece}`;
+    else merged.push(piece);
+  }
+  return merged.filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
 /** Places to split a long sentence, best first. */

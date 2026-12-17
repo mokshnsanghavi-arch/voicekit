@@ -14,6 +14,9 @@ const LIGATURES: Record<string, string> = {
 };
 
 /** Characters at the start of a line that mean "this is a list item". */
+/** A numbered list item: "1. ", "2) ", "10. ". */
+export const NUMBERED_RE = /^[ \t]*\d{1,3}[.)][ \t]+\S/;
+
 export const BULLET_RE = /^[ \t]*[•◦▪▫‣⁃●○■□►▸➢➤✓✔∙·*–—-][ \t]+/;
 
 /**
@@ -48,6 +51,11 @@ export function tidyBullets(text: string): string {
   return text
     .split('\n')
     .map((line) => {
+      // Numbered items ("1. Plug it in") keep their number but end as their own phrase.
+      if (NUMBERED_RE.test(line)) {
+        const item = line.trim();
+        return /[.!?:;,…"')\]]$/.test(item) ? item : `${item}.`;
+      }
       if (!BULLET_RE.test(line) || /^\s*-{2,}/.test(line)) return line;
       let item = line.replace(BULLET_RE, '').trim();
       if (item && !/[.!?:;,…"')\]]$/.test(item)) item += '.';
@@ -95,7 +103,7 @@ export function joinWrappedLines(text: string): string {
       for (let i = 1; i < lines.length; i++) {
         const next = (lines[i] ?? '').trim();
         const joined = joinHyphenated(out, next);
-        if (BULLET_RE.test(next)) {
+        if (BULLET_RE.test(next) || NUMBERED_RE.test(next)) {
           out += '\n' + next;
         } else if (joined !== null) {
           out = joined;

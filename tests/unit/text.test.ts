@@ -30,8 +30,8 @@ describe('tidyBullets', () => {
   it('removes bullet characters and ends items with punctuation', () => {
     expect(tidyBullets('Shopping:\n• Milk\n- Eggs\n* Bread.\n◦ Tea')).toBe('Shopping:\nMilk.\nEggs.\nBread.\nTea.');
   });
-  it('keeps numbered items and a minus sign in text', () => {
-    expect(tidyBullets('1. First step\n2. Second step')).toBe('1. First step\n2. Second step');
+  it('keeps numbered items (ending each as its own phrase) and a minus sign in text', () => {
+    expect(tidyBullets('1. First step\n2. Second step')).toBe('1. First step.\n2. Second step.');
     expect(tidyBullets('It was -5 degrees')).toBe('It was -5 degrees');
   });
 });

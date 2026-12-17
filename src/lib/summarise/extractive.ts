@@ -1,3 +1,5 @@
+import { stripLinks } from '../text/links.ts';
+import { markdownToText } from '../text/markdown.ts';
 import { splitSentences, type DocLanguage } from '../text/segment.ts';
 
 /**
@@ -78,11 +80,15 @@ function sentencesOf(text: string, lang: DocLanguage): Sentence[] {
   const out: Sentence[] = [];
   for (const para of text.split(/\n\s*\n/)) {
     // Chapter and heading markers ("# Title") are not sentences.
-    const clean = para.replace(/^#+\s*/gm, '').replace(/\s+/g, ' ').trim();
-    if (!clean) continue;
-    splitSentences(clean, lang).forEach((s, k) => {
-      out.push({ index: out.length, text: s, words: countWords(s), lead: k === 0, terms: new Map() });
-    });
+    // Lines left after clean-up are list items or headings: each is split on its own.
+    let k = 0;
+    for (const line of para.split('\n')) {
+      const clean = line.replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim();
+      if (!clean) continue;
+      for (const s of splitSentences(clean, lang)) {
+        out.push({ index: out.length, text: s, words: countWords(s), lead: k++ === 0, terms: new Map() });
+      }
+    }
   }
   return out;
 }
@@ -98,7 +104,10 @@ function cosine(a: Map<string, number>, b: Map<string, number>, na: number, nb: 
   return dot / (na * nb);
 }
 
-export function summarise(text: string, length: SummaryLength = 'medium', langHint?: DocLanguage): Summary {
+export function summarise(input: string, length: SummaryLength = 'medium', langHint?: DocLanguage): Summary {
+  // Links and citation marks are not content: keep them out of sentences and key terms.
+  // Markdown (from ChatGPT, notes apps) becomes plain text, one list item per sentence.
+  const text = markdownToText(stripLinks(input)).replace(/^[ \t]*\d{1,3}[.)][ \t]+/gm, '');
   const lang = langHint ?? detectLang(text);
   const stop = lang === 'hi' ? HI_STOP : EN_STOP;
   const sentences = sentencesOf(text, lang);
@@ -181,7 +190,8 @@ export function summarise(text: string, length: SummaryLength = 'medium', langHi
     .slice(0, 8)
     .map(([t]) => [...(surface.get(t) ?? new Map([[t, 1]])).entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0]![0]);
 
-  const chosen = picked.map((i) => ({ index: i, text: sentences[i]!.text }));
+  // A list item can start in lower case ("then wait…"); as a summary bullet it reads better capitalised.
+  const chosen = picked.map((i) => ({ index: i, text: sentences[i]!.text.replace(/^[a-z]/, (c) => c.toUpperCase()) }));
   return {
     lang,
     sentences: chosen,

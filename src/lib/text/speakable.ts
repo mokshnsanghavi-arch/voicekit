@@ -12,6 +12,11 @@ const spokenDots = (s: string) => s.replace(/\./g, ' dot ').replace(/\s+/g, ' ')
 
 export function toSpeakable(text: string): string {
   const out = text
+    // A link in brackets after a name ("Om Beach (https://…)") or a Markdown link: say only the name.
+    .replace(/\[([^\]\n]{1,200})\]\(\s*(?:https?:\/\/|www\.)[^)\s]*\s*\)/gi, '$1')
+    .replace(/\s*\(\s*(?:https?:\/\/|www\.)[^)\s]*\s*\)/gi, '')
+    // Citation marks like [1] or [2, 3].
+    .replace(/\s*\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g, '')
     .replace(EMAIL, (m) => spokenDots(m.replace('@', ' at ')))
     .replace(URL_OR_HOST, (m) => {
       // Say the site, not the whole path or query string.

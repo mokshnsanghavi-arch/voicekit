@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { stripLinks } from '../lib/text/links.ts';
 import { clampText, messages } from '../lib/guard/limits.ts';
 import { ACCEPTED_FILES, readFile, UnsupportedFileError } from '../lib/readers/index.ts';
 import { countWords, summarise, summaryAsText, type Summary, type SummaryLength } from '../lib/summarise/extractive.ts';
@@ -32,7 +33,7 @@ export default function SummariseApp() {
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const words = countWords(text);
+  const words = countWords(stripLinks(text));
 
   function run(forLength: SummaryLength = length) {
     setError('');
